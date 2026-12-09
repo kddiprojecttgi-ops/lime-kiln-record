@@ -43,6 +43,9 @@ export const STRINGS = {
   // Table Section & Column Headers
   tableSectionTitle: "ထုံးဖို မှတ်တမ်းဇယား",
   tableCountTemplate: "စုစုပေါင်း {total} ခုမှ {filtered} ခု ပြသထားသည်",
+  paginationSummaryTemplate: "စာမျက်နှာ {page} / {totalPages} ({start}–{end} / {total})",
+  btnPrevPage: "ရှေ့စာမျက်နှာ",
+  btnNextPage: "နောက်စာမျက်နှာ",
   btnClearFilters: "စစ်ထုတ်မှု ရှင်းမည်",
   btnSortTooltip: "အစီအစဉ်ပြောင်းရန်",
 

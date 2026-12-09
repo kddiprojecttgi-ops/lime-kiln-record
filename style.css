@@ -709,6 +709,58 @@ input[type="date"].form-control {
   word-break: break-word;
 }
 
+/* Pagination Bar */
+.table-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.table-pagination[hidden] {
+  display: none;
+}
+
+.pagination-info {
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.page-btn {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 4px 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.page-btn.is-active {
+  background-color: var(--accent-primary);
+  color: #ffffff;
+  border-color: var(--accent-primary);
+}
+
+.page-btn.is-active:hover:not(:disabled) {
+  background-color: var(--accent-primary-hover);
+}
+
+.page-ellipsis {
+  padding: 0 4px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
 /* Empty & Loading Table States */
 .table-state-cell {
   padding: 40px 20px !important;
