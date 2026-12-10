@@ -353,9 +353,9 @@ body {
 }
 
 .form-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .field-group {
@@ -365,8 +365,28 @@ body {
   min-width: 0;
 }
 
+#add-record-form .field-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(520px, 60%);
+  align-items: center;
+  gap: 12px 20px;
+  width: 100%;
+}
+
+#add-record-form .field-label {
+  justify-content: flex-start;
+  text-align: left;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+}
+
+#add-record-form .form-control {
+  justify-self: end;
+  width: 100%;
+}
+
 .field-remarks {
-  grid-column: 1 / -1;
+  grid-column: auto;
 }
 
 .field-label {
@@ -806,8 +826,66 @@ input[type="date"].form-control {
 }
 
 /* ==========================================================================
-   Dropdown Options Management Section (Under Table)
+   Dropdown Options Management Section (Under Table, Collapsible)
    ========================================================================== */
+
+.collapsible-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.collapsible-header-text {
+  min-width: 0;
+}
+
+.collapsible-toggle-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 150ms var(--ease-settle), border-color 150ms var(--ease-settle);
+}
+
+.collapsible-trigger:hover .collapsible-toggle-indicator {
+  background-color: var(--bg-subtle);
+}
+
+.collapsible-chevron {
+  transition: transform 180ms var(--ease-settle);
+}
+
+.collapsible-trigger[aria-expanded="true"] .collapsible-chevron {
+  transform: rotate(180deg);
+}
+
+.collapsible-body {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.collapsible-body[hidden] {
+  display: none;
+}
 
 .options-grid {
   display: grid;
@@ -1066,10 +1144,6 @@ input[type="date"].form-control {
    ========================================================================== */
 
 @media (max-width: 1024px) {
-  .form-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .options-grid {
     grid-template-columns: 1fr;
     gap: 20px;
@@ -1110,8 +1184,14 @@ input[type="date"].form-control {
     padding: 16px;
   }
 
-  .form-grid {
-    grid-template-columns: 1fr;
+  #add-record-form .field-group {
+    grid-template-columns: minmax(0, 1fr) 58%;
+    gap: 10px;
+  }
+
+  .collapsible-trigger {
+    align-items: flex-start;
+    gap: 12px;
   }
 
   .btn {

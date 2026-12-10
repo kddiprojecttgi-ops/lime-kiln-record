@@ -78,6 +78,8 @@ export const STRINGS = {
   // Dropdown Options Management Form (Under Table)
   optionsSectionTitle: "ရွေးချယ်မှုစာရင်းများ စီမံခန့်ခွဲရန်",
   optionsSectionDesc: "အထက်ပါ ဇယားဖောင်တွင် ရွေးချယ်အသုံးပြုမည့် ကားနံပါတ်၊ ထင်းတောနှင့် ဖိုနံပါတ်များကို ထည့်သွင်း/ဖျက်သိမ်းနိုင်ပါသည်",
+  btnExpandOptions: "ဖွင့်ရန်",
+  btnCollapseOptions: "ပိတ်ရန်",
 
   optionTitleTruck: "ကားနံပါတ်",
   optionPlaceholderTruck: "ကားနံပါတ်အသစ် (ဥပမာ 5K-1234)",

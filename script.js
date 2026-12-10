@@ -101,7 +101,10 @@ const dom = {
   printRecordCount: document.getElementById("print-record-count"),
   printActiveFilters: document.getElementById("print-active-filters"),
 
-  // Dropdown Options Management
+  // Dropdown Options Management (Collapsible)
+  toggleOptionsBtn: document.getElementById("toggle-options-btn"),
+  toggleOptionsLabel: document.getElementById("toggle-options-label"),
+  manageOptionsBody: document.getElementById("manage-options-body"),
   inputOptionTruck: document.getElementById("input-option-truck"),
   inputOptionForest: document.getElementById("input-option-forest"),
   inputOptionKiln: document.getElementById("input-option-kiln"),
@@ -1333,6 +1336,19 @@ function bindEvents() {
     renderTable();
   });
 
+  // Collapsible Options Section Toggle
+  dom.toggleOptionsBtn?.addEventListener("click", () => {
+    if (!dom.manageOptionsBody || !dom.toggleOptionsBtn) return;
+    const isCurrentlyHidden = dom.manageOptionsBody.hidden;
+    dom.manageOptionsBody.hidden = !isCurrentlyHidden;
+    dom.toggleOptionsBtn.setAttribute("aria-expanded", isCurrentlyHidden ? "true" : "false");
+    if (dom.toggleOptionsLabel) {
+      dom.toggleOptionsLabel.textContent = isCurrentlyHidden
+        ? STRINGS.btnCollapseOptions
+        : STRINGS.btnExpandOptions;
+    }
+  });
+
   // Retry Supabase Connection
   dom.retrySyncBtn?.addEventListener("click", () => {
     loadInitialData();
@@ -1343,12 +1359,19 @@ function bindEvents() {
 // Bootstrap
 // =============================================================================
 
+function registerServiceWorker() {
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+}
+
 function init() {
   applyStrings();
   if (dom.addDate) {
     dom.addDate.value = getTodayISO();
   }
   bindEvents();
+  registerServiceWorker();
   loadInitialData();
 }
 
