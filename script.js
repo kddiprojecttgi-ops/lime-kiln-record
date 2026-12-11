@@ -40,15 +40,21 @@ const state = {
     forest: [],
     kiln: [],
   },
+  filterOptionsCache: {
+    truck: [],
+    forest: [],
+    kiln: [],
+  },
   filters: {
     date: "",
     dateStart: "",
     dateEnd: "",
-    truck: "",
-    forest: "",
-    kiln: "",
+    truck: [],
+    forest: [],
+    kiln: [],
     remarks: "",
   },
+  activePopoverKey: null,
   sort: {
     column: "record_date",
     direction: "desc",
@@ -81,18 +87,25 @@ const dom = {
   // Table & Filters
   recordsTbody: document.getElementById("records-tbody"),
   recordsCountSummary: document.getElementById("records-count-summary"),
+  tableScrollWrap: document.querySelector(".table-scroll-wrap"),
   tablePagination: document.getElementById("table-pagination"),
   paginationInfo: document.getElementById("pagination-info"),
   paginationControls: document.getElementById("pagination-controls"),
+  activeFiltersBar: document.getElementById("active-filters-bar"),
+  activeFiltersItems: document.getElementById("active-filters-items"),
   clearFiltersBtn: document.getElementById("clear-filters-btn"),
   inlineClearFiltersBtn: document.getElementById("inline-clear-filters-btn"),
   filterDate: document.getElementById("filter-date"),
   filterDateStart: document.getElementById("filter-date-start"),
   filterDateEnd: document.getElementById("filter-date-end"),
-  filterTruck: document.getElementById("filter-truck"),
-  filterForest: document.getElementById("filter-forest"),
-  filterKiln: document.getElementById("filter-kiln"),
+  filterTruckTrigger: document.getElementById("filter-truck-trigger"),
+  filterForestTrigger: document.getElementById("filter-forest-trigger"),
+  filterKilnTrigger: document.getElementById("filter-kiln-trigger"),
   filterRemarks: document.getElementById("filter-remarks"),
+  columnFilterPopover: document.getElementById("column-filter-popover"),
+  filterPopoverList: document.getElementById("filter-popover-list"),
+  filterPopoverClear: document.getElementById("filter-popover-clear"),
+  filterPopoverDone: document.getElementById("filter-popover-done"),
 
   // Header Reload & Print Controls
   headerReloadBtn: document.getElementById("header-reload-btn"),
@@ -154,6 +167,7 @@ function applyStrings() {
 
   if (dom.addRemarks) dom.addRemarks.placeholder = STRINGS.placeholderRemarks;
   if (dom.editRemarks) dom.editRemarks.placeholder = STRINGS.placeholderRemarks;
+  if (dom.filterRemarks) dom.filterRemarks.placeholder = STRINGS.filterRemarksPlaceholder;
 
   if (dom.inputOptionTruck) dom.inputOptionTruck.placeholder = STRINGS.optionPlaceholderTruck;
   if (dom.inputOptionForest) dom.inputOptionForest.placeholder = STRINGS.optionPlaceholderForest;
@@ -470,17 +484,18 @@ function getFilteredAndSortedRecords() {
   const fTruck = state.filters.truck;
   const fForest = state.filters.forest;
   const fKiln = state.filters.kiln;
-  const fRemarks = state.filters.remarks;
+  const fRemarks = state.filters.remarks.trim().toLowerCase();
 
   const filtered = state.records.filter((rec) => {
     const recDate = rec.record_date || "";
     if (fDate && recDate !== fDate) return false;
     if (fDateStart && (!recDate || recDate < fDateStart)) return false;
     if (fDateEnd && (!recDate || recDate > fDateEnd)) return false;
-    if (fTruck && (rec.truck_number || "") !== fTruck) return false;
-    if (fForest && (rec.wood_forest || "") !== fForest) return false;
-    if (fKiln && (rec.kiln_number || "") !== fKiln) return false;
-    if (fRemarks && (rec.remarks || "").trim() !== fRemarks) return false;
+
+    if (fTruck.length > 0 && !fTruck.includes(rec.truck_number || "")) return false;
+    if (fForest.length > 0 && !fForest.includes(rec.wood_forest || "")) return false;
+    if (fKiln.length > 0 && !fKiln.includes(rec.kiln_number || "")) return false;
+    if (fRemarks && !(rec.remarks || "").toLowerCase().includes(fRemarks)) return false;
 
     return true;
   });
@@ -507,7 +522,15 @@ function getFilteredAndSortedRecords() {
 }
 
 function hasActiveFilters() {
-  return Object.values(state.filters).some((v) => v.trim().length > 0);
+  return Boolean(
+    state.filters.date.trim() ||
+    state.filters.dateStart.trim() ||
+    state.filters.dateEnd.trim() ||
+    state.filters.truck.length > 0 ||
+    state.filters.forest.length > 0 ||
+    state.filters.kiln.length > 0 ||
+    state.filters.remarks.trim()
+  );
 }
 
 // =============================================================================
@@ -571,31 +594,286 @@ function renderDropdownSelects() {
   populateSelectElement(dom.addKiln, state.options.kiln, STRINGS.placeholderSelectKiln, true);
 }
 
-function populateFilterSelect(selectEl, entries, filterKey) {
-  if (!selectEl) return;
+function getFilterTriggersMap() {
+  return {
+    truck: dom.filterTruckTrigger,
+    forest: dom.filterForestTrigger,
+    kiln: dom.filterKilnTrigger,
+  };
+}
 
-  const currentFilterVal = state.filters[filterKey] || "";
-  selectEl.innerHTML = "";
+function updateFilterTriggersUI() {
+  const triggers = getFilterTriggersMap();
 
-  const allOpt = document.createElement("option");
-  allOpt.value = "";
-  allOpt.textContent = STRINGS.filterAllOption;
-  selectEl.appendChild(allOpt);
+  Object.entries(triggers).forEach(([key, btn]) => {
+    if (!btn) return;
+    const selected = state.filters[key] || [];
+    const textEl = btn.querySelector(".filter-trigger-text");
 
-  const validValues = new Set();
-  entries.forEach(({ value, label }) => {
-    validValues.add(value);
-    const option = document.createElement("option");
-    option.value = value;
-    option.textContent = label;
-    selectEl.appendChild(option);
+    if (selected.length === 0) {
+      if (textEl) textEl.textContent = STRINGS.filterAllOption;
+      btn.classList.remove("is-filtered");
+      btn.removeAttribute("title");
+    } else if (selected.length === 1) {
+      if (textEl) textEl.textContent = selected[0];
+      btn.classList.add("is-filtered");
+      btn.title = selected[0];
+    } else {
+      if (textEl) {
+        textEl.textContent = STRINGS.filterSelectedCountTemplate.replace(
+          "{count}",
+          String(selected.length)
+        );
+      }
+      btn.classList.add("is-filtered");
+      btn.title = selected.join(", ");
+    }
   });
 
-  if (currentFilterVal && validValues.has(currentFilterVal)) {
-    selectEl.value = currentFilterVal;
-  } else {
-    state.filters[filterKey] = "";
-    selectEl.value = "";
+  if (dom.filterDate) {
+    dom.filterDate.classList.toggle("is-filtered", Boolean(state.filters.date));
+  }
+  if (dom.filterDateStart) {
+    dom.filterDateStart.classList.toggle("is-filtered", Boolean(state.filters.dateStart));
+  }
+  if (dom.filterDateEnd) {
+    dom.filterDateEnd.classList.toggle("is-filtered", Boolean(state.filters.dateEnd));
+  }
+  if (dom.filterRemarks) {
+    dom.filterRemarks.classList.toggle("is-filtered", state.filters.remarks.trim().length > 0);
+  }
+}
+
+function renderActiveFiltersBar() {
+  if (!dom.activeFiltersBar || !dom.activeFiltersItems) return;
+
+  const activeTags = [];
+
+  if (state.filters.date.trim()) {
+    activeTags.push({
+      colLabel: STRINGS.colDate,
+      valText: formatDisplayDate(state.filters.date.trim()),
+      onClear: () => {
+        state.filters.date = "";
+        if (dom.filterDate) dom.filterDate.value = "";
+        state.currentPage = 1;
+        renderTable();
+      },
+    });
+  } else if (state.filters.dateStart || state.filters.dateEnd) {
+    const startText = state.filters.dateStart
+      ? formatDisplayDate(state.filters.dateStart)
+      : "—";
+    const endText = state.filters.dateEnd
+      ? formatDisplayDate(state.filters.dateEnd)
+      : "—";
+    activeTags.push({
+      colLabel: STRINGS.colDate,
+      valText: `${startText} ~ ${endText}`,
+      onClear: () => {
+        state.filters.dateStart = "";
+        state.filters.dateEnd = "";
+        if (dom.filterDateStart) {
+          dom.filterDateStart.value = "";
+          dom.filterDateStart.removeAttribute("max");
+        }
+        if (dom.filterDateEnd) {
+          dom.filterDateEnd.value = "";
+          dom.filterDateEnd.removeAttribute("min");
+        }
+        state.currentPage = 1;
+        renderTable();
+      },
+    });
+  }
+
+  const multiCols = [
+    { key: "truck", colLabel: STRINGS.colTruck },
+    { key: "forest", colLabel: STRINGS.colForest },
+    { key: "kiln", colLabel: STRINGS.colKiln },
+  ];
+
+  multiCols.forEach(({ key, colLabel }) => {
+    const selected = state.filters[key] || [];
+    if (selected.length > 0) {
+      activeTags.push({
+        colLabel,
+        valText: selected.join(", "),
+        onClear: () => {
+          state.filters[key] = [];
+          if (state.activePopoverKey === key) {
+            renderFilterPopoverList();
+          }
+          state.currentPage = 1;
+          renderTable();
+        },
+      });
+    }
+  });
+
+  if (state.filters.remarks.trim()) {
+    activeTags.push({
+      colLabel: STRINGS.colRemarks,
+      valText: state.filters.remarks.trim(),
+      onClear: () => {
+        state.filters.remarks = "";
+        if (dom.filterRemarks) dom.filterRemarks.value = "";
+        state.currentPage = 1;
+        renderTable();
+      },
+    });
+  }
+
+  if (activeTags.length === 0) {
+    dom.activeFiltersBar.hidden = true;
+    dom.activeFiltersItems.innerHTML = "";
+    return;
+  }
+
+  dom.activeFiltersBar.hidden = false;
+  dom.activeFiltersItems.innerHTML = "";
+
+  activeTags.forEach(({ colLabel, valText, onClear }) => {
+    const tag = document.createElement("span");
+    tag.className = "active-filter-tag";
+
+    const colSpan = document.createElement("span");
+    colSpan.className = "active-filter-tag-col";
+    colSpan.textContent = `${colLabel}:`;
+
+    const valSpan = document.createElement("span");
+    valSpan.className = "active-filter-tag-val";
+    valSpan.textContent = valText;
+    valSpan.title = valText;
+
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "active-filter-remove";
+    removeBtn.setAttribute("aria-label", `${STRINGS.btnClearFilters} ${colLabel}`);
+    removeBtn.textContent = "×";
+    removeBtn.addEventListener("click", onClear);
+
+    tag.appendChild(colSpan);
+    tag.appendChild(valSpan);
+    tag.appendChild(removeBtn);
+    dom.activeFiltersItems.appendChild(tag);
+  });
+}
+
+function positionFilterPopover() {
+  if (!dom.columnFilterPopover || !state.activePopoverKey) return;
+  const triggerBtn = getFilterTriggersMap()[state.activePopoverKey];
+  if (!triggerBtn) return;
+
+  const rect = triggerBtn.getBoundingClientRect();
+  const popover = dom.columnFilterPopover;
+  const margin = 12;
+  const popoverWidth = Math.min(280, Math.max(220, rect.width + 48), window.innerWidth - margin * 2);
+  popover.style.width = `${popoverWidth}px`;
+
+  let left = rect.left;
+  if (left + popoverWidth > window.innerWidth - margin) {
+    left = window.innerWidth - margin - popoverWidth;
+  }
+  if (left < margin) left = margin;
+
+  const popoverHeight = popover.offsetHeight || 300;
+  const spaceBelow = window.innerHeight - rect.bottom - margin;
+  const spaceAbove = rect.top - margin;
+
+  let top = rect.bottom + 6;
+  if (spaceBelow < popoverHeight && spaceAbove > spaceBelow) {
+    top = Math.max(margin, rect.top - popoverHeight - 6);
+  } else if (top + popoverHeight > window.innerHeight - margin) {
+    top = Math.max(margin, window.innerHeight - margin - popoverHeight);
+  }
+
+  popover.style.left = `${Math.round(left)}px`;
+  popover.style.top = `${Math.round(top)}px`;
+}
+
+function renderFilterPopoverList() {
+  if (!dom.filterPopoverList || !state.activePopoverKey) return;
+  const key = state.activePopoverKey;
+  const entries = state.filterOptionsCache[key] || [];
+  const selectedValues = state.filters[key] || [];
+
+  dom.filterPopoverList.innerHTML = "";
+
+  if (entries.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "filter-popover-empty";
+    empty.textContent = STRINGS.optionEmptyList;
+    dom.filterPopoverList.appendChild(empty);
+    return;
+  }
+
+  entries.forEach((entry) => {
+    const isChecked = selectedValues.includes(entry.value);
+    const labelEl = document.createElement("label");
+    labelEl.className = `filter-popover-option${isChecked ? " is-selected" : ""}`;
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.className = "filter-popover-checkbox";
+    checkbox.value = entry.value;
+    checkbox.checked = isChecked;
+
+    checkbox.addEventListener("change", () => {
+      const current = state.filters[key] || [];
+      if (checkbox.checked) {
+        if (!current.includes(entry.value)) {
+          state.filters[key] = [...current, entry.value];
+        }
+      } else {
+        state.filters[key] = current.filter((v) => v !== entry.value);
+      }
+      labelEl.classList.toggle("is-selected", checkbox.checked);
+      state.currentPage = 1;
+      renderTable();
+    });
+
+    const textSpan = document.createElement("span");
+    textSpan.className = "filter-popover-option-label";
+    textSpan.textContent = entry.label;
+    textSpan.title = entry.label;
+
+    labelEl.appendChild(checkbox);
+    labelEl.appendChild(textSpan);
+    dom.filterPopoverList.appendChild(labelEl);
+  });
+}
+
+function openFilterPopover(key) {
+  if (!dom.columnFilterPopover) return;
+  if (state.activePopoverKey === key && !dom.columnFilterPopover.hidden) {
+    closeFilterPopover();
+    return;
+  }
+
+  const triggers = getFilterTriggersMap();
+  Object.entries(triggers).forEach(([k, btn]) => {
+    btn?.setAttribute("aria-expanded", k === key ? "true" : "false");
+  });
+
+  state.activePopoverKey = key;
+
+  renderFilterPopoverList();
+  dom.columnFilterPopover.hidden = false;
+  positionFilterPopover();
+}
+
+function closeFilterPopover(restoreFocus = false) {
+  if (!dom.columnFilterPopover || dom.columnFilterPopover.hidden) return;
+  const prevKey = state.activePopoverKey;
+  dom.columnFilterPopover.hidden = true;
+  state.activePopoverKey = null;
+
+  const triggers = getFilterTriggersMap();
+  Object.values(triggers).forEach((btn) => btn?.setAttribute("aria-expanded", "false"));
+
+  if (restoreFocus && prevKey && triggers[prevKey]) {
+    triggers[prevKey].focus();
   }
 }
 
@@ -614,20 +892,21 @@ function renderFilterSelects() {
       .map((val) => ({ value: val, label: val }));
   };
 
-  populateFilterSelect(dom.filterTruck, buildCategoryEntries("truck", "truck_number"), "truck");
-  populateFilterSelect(dom.filterForest, buildCategoryEntries("forest", "wood_forest"), "forest");
-  populateFilterSelect(dom.filterKiln, buildCategoryEntries("kiln", "kiln_number"), "kiln");
+  state.filterOptionsCache.truck = buildCategoryEntries("truck", "truck_number");
+  state.filterOptionsCache.forest = buildCategoryEntries("forest", "wood_forest");
+  state.filterOptionsCache.kiln = buildCategoryEntries("kiln", "kiln_number");
 
-  // 3. Remarks filter options (unique non-empty remarks in ascending order)
-  const uniqueRemarks = new Set();
-  state.records.forEach((rec) => {
-    const trimmed = (rec.remarks || "").trim();
-    if (trimmed) uniqueRemarks.add(trimmed);
+  // Prune any checked values that no longer exist
+  ["truck", "forest", "kiln"].forEach((key) => {
+    const validSet = new Set(state.filterOptionsCache[key].map((item) => item.value));
+    state.filters[key] = (state.filters[key] || []).filter((val) => validSet.has(val));
   });
-  const remarksEntries = Array.from(uniqueRemarks)
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }))
-    .map((val) => ({ value: val, label: val }));
-  populateFilterSelect(dom.filterRemarks, remarksEntries, "remarks");
+
+  updateFilterTriggersUI();
+  if (state.activePopoverKey) {
+    renderFilterPopoverList();
+    positionFilterPopover();
+  }
 }
 
 function renderOptionManagers() {
@@ -704,6 +983,8 @@ function renderTable() {
   const filtersActive = hasActiveFilters();
   if (dom.clearFiltersBtn) dom.clearFiltersBtn.hidden = !filtersActive;
   if (dom.inlineClearFiltersBtn) dom.inlineClearFiltersBtn.hidden = !filtersActive;
+  updateFilterTriggersUI();
+  renderActiveFiltersBar();
 
   if (state.isLoading) {
     dom.recordsTbody.innerHTML = `
@@ -1030,10 +1311,18 @@ function preparePrintReport() {
         : "—";
       activeParts.push(`${STRINGS.colDate}: ${startText} ~ ${endText}`);
     }
-    if (state.filters.truck.trim()) activeParts.push(`${STRINGS.colTruck}: ${state.filters.truck.trim()}`);
-    if (state.filters.forest.trim()) activeParts.push(`${STRINGS.colForest}: ${state.filters.forest.trim()}`);
-    if (state.filters.kiln.trim()) activeParts.push(`${STRINGS.colKiln}: ${state.filters.kiln.trim()}`);
-    if (state.filters.remarks.trim()) activeParts.push(`${STRINGS.colRemarks}: ${state.filters.remarks.trim()}`);
+    if (state.filters.truck.length > 0) {
+      activeParts.push(`${STRINGS.colTruck}: ${state.filters.truck.join(", ")}`);
+    }
+    if (state.filters.forest.length > 0) {
+      activeParts.push(`${STRINGS.colForest}: ${state.filters.forest.join(", ")}`);
+    }
+    if (state.filters.kiln.length > 0) {
+      activeParts.push(`${STRINGS.colKiln}: ${state.filters.kiln.join(", ")}`);
+    }
+    if (state.filters.remarks.trim()) {
+      activeParts.push(`${STRINGS.colRemarks}: ${state.filters.remarks.trim()}`);
+    }
 
     dom.printActiveFilters.textContent =
       activeParts.length > 0 ? activeParts.join(" | ") : STRINGS.printNoFiltersText;
@@ -1111,34 +1400,77 @@ function bindEvents() {
     }
   });
 
-  // Independent Column Dropdown Filters
-  const filterBindings = [
-    [dom.filterDate, "date"],
-    [dom.filterTruck, "truck"],
-    [dom.filterForest, "forest"],
-    [dom.filterKiln, "kiln"],
-    [dom.filterRemarks, "remarks"],
-  ];
-
-  filterBindings.forEach(([selectEl, filterKey]) => {
-    selectEl?.addEventListener("change", () => {
-      state.filters[filterKey] = selectEl.value;
-      if (filterKey === "date" && selectEl.value) {
-        state.filters.dateStart = "";
-        state.filters.dateEnd = "";
-        if (dom.filterDateStart) {
-          dom.filterDateStart.value = "";
-          dom.filterDateStart.removeAttribute("max");
-        }
-        if (dom.filterDateEnd) {
-          dom.filterDateEnd.value = "";
-          dom.filterDateEnd.removeAttribute("min");
-        }
+  // Single Date Filter
+  dom.filterDate?.addEventListener("change", () => {
+    state.filters.date = dom.filterDate.value || "";
+    if (state.filters.date) {
+      state.filters.dateStart = "";
+      state.filters.dateEnd = "";
+      if (dom.filterDateStart) {
+        dom.filterDateStart.value = "";
+        dom.filterDateStart.removeAttribute("max");
       }
-      state.currentPage = 1;
-      renderTable();
+      if (dom.filterDateEnd) {
+        dom.filterDateEnd.value = "";
+        dom.filterDateEnd.removeAttribute("min");
+      }
+    }
+    state.currentPage = 1;
+    renderTable();
+  });
+
+  // Remarks Textbox Search Filter
+  dom.filterRemarks?.addEventListener("input", () => {
+    state.filters.remarks = dom.filterRemarks.value || "";
+    state.currentPage = 1;
+    renderTable();
+  });
+
+  // Checkbox Dropdown Filter Triggers (Truck, Forest, Kiln)
+  Object.entries(getFilterTriggersMap()).forEach(([key, triggerBtn]) => {
+    triggerBtn?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openFilterPopover(key);
     });
   });
+
+  dom.filterPopoverClear?.addEventListener("click", () => {
+    if (!state.activePopoverKey) return;
+    state.filters[state.activePopoverKey] = [];
+    renderFilterPopoverList();
+    state.currentPage = 1;
+    renderTable();
+  });
+
+  dom.filterPopoverDone?.addEventListener("click", () => {
+    closeFilterPopover(true);
+  });
+
+  // Close popover when clicking outside or scrolling table horizontally
+  document.addEventListener("click", (e) => {
+    if (!dom.columnFilterPopover || dom.columnFilterPopover.hidden) return;
+    const target = e.target;
+    if (!(target instanceof Node)) return;
+    if (dom.columnFilterPopover.contains(target)) return;
+    if (target instanceof Element && target.closest(".filter-dropdown-trigger")) return;
+    closeFilterPopover();
+  });
+
+  dom.tableScrollWrap?.addEventListener("scroll", () => {
+    if (state.activePopoverKey) positionFilterPopover();
+  });
+
+  window.addEventListener("resize", () => {
+    if (state.activePopoverKey) positionFilterPopover();
+  });
+
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (state.activePopoverKey) positionFilterPopover();
+    },
+    { passive: true }
+  );
 
   // Date Range Filters (Start Date & End Date)
   const handleDateRangeChange = () => {
@@ -1174,14 +1506,13 @@ function bindEvents() {
       date: "",
       dateStart: "",
       dateEnd: "",
-      truck: "",
-      forest: "",
-      kiln: "",
+      truck: [],
+      forest: [],
+      kiln: [],
       remarks: "",
     };
-    filterBindings.forEach(([selectEl]) => {
-      if (selectEl) selectEl.value = "";
-    });
+    if (dom.filterDate) dom.filterDate.value = "";
+    if (dom.filterRemarks) dom.filterRemarks.value = "";
     if (dom.filterDateStart) {
       dom.filterDateStart.value = "";
       dom.filterDateStart.removeAttribute("max");
@@ -1189,6 +1520,9 @@ function bindEvents() {
     if (dom.filterDateEnd) {
       dom.filterDateEnd.value = "";
       dom.filterDateEnd.removeAttribute("min");
+    }
+    if (state.activePopoverKey) {
+      renderFilterPopoverList();
     }
     state.currentPage = 1;
     renderTable();
@@ -1313,9 +1647,10 @@ function bindEvents() {
     if (e.target === dom.confirmModal) closeConfirmModal();
   });
 
-  // Close Modals on Escape Key
+  // Close Modals / Filter Popover on Escape Key
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+      if (dom.columnFilterPopover && !dom.columnFilterPopover.hidden) closeFilterPopover(true);
       if (dom.editModal && !dom.editModal.hidden) closeEditModal();
       if (dom.confirmModal && !dom.confirmModal.hidden) closeConfirmModal();
     }

@@ -60,8 +60,13 @@ export const STRINGS = {
 
   // Column Filter Dropdown Labels
   filterAllOption: "အားလုံး",
+  filterSelectedCountTemplate: "{count} ခု ရွေးထား",
   filterStartDateLabel: "မှ",
   filterEndDateLabel: "ထိ",
+  filterRemarksPlaceholder: "မှတ်ချက် ရှာရန်...",
+  btnClearColumnFilter: "အားလုံး (ရှင်းမည်)",
+  btnCloseFilter: "ပိတ်မည်",
+  activeFiltersSummaryLabel: "ပေါင်းစပ်စစ်ထုတ်မှု -",
 
   // Row Actions
   btnEdit: "ပြင်ဆင်ရန်",

@@ -201,6 +201,12 @@
             </div>
           </div>
 
+          <!-- Active Combined Filters Summary -->
+          <div id="active-filters-bar" class="active-filters-bar no-print" hidden>
+            <span class="active-filters-label" data-str="activeFiltersSummaryLabel">ပေါင်းစပ်စစ်ထုတ်မှု -</span>
+            <div id="active-filters-items" class="active-filters-items"></div>
+          </div>
+
           <!-- Responsive Table Container -->
           <div class="table-scroll-wrap">
             <table class="records-table" id="records-table">
@@ -256,11 +262,20 @@
                         <span class="sort-indicator" aria-hidden="true"></span>
                       </button>
                       <div class="th-filter-wrap no-print">
-                        <select
-                          id="filter-truck"
-                          class="filter-input filter-select"
+                        <button
+                          type="button"
+                          id="filter-truck-trigger"
+                          class="filter-input filter-dropdown-trigger"
+                          data-filter-key="truck"
+                          aria-haspopup="dialog"
+                          aria-expanded="false"
                           aria-label="Filter by Truck Number"
-                        ></select>
+                        >
+                          <span class="filter-trigger-text">အားလုံး</span>
+                          <svg class="filter-trigger-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                          </svg>
+                        </button>
                       </div>
                     </div>
                   </th>
@@ -271,11 +286,20 @@
                         <span class="sort-indicator" aria-hidden="true"></span>
                       </button>
                       <div class="th-filter-wrap no-print">
-                        <select
-                          id="filter-forest"
-                          class="filter-input filter-select"
+                        <button
+                          type="button"
+                          id="filter-forest-trigger"
+                          class="filter-input filter-dropdown-trigger"
+                          data-filter-key="forest"
+                          aria-haspopup="dialog"
+                          aria-expanded="false"
                           aria-label="Filter by Firewood Forest"
-                        ></select>
+                        >
+                          <span class="filter-trigger-text">အားလုံး</span>
+                          <svg class="filter-trigger-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                          </svg>
+                        </button>
                       </div>
                     </div>
                   </th>
@@ -286,11 +310,20 @@
                         <span class="sort-indicator" aria-hidden="true"></span>
                       </button>
                       <div class="th-filter-wrap no-print">
-                        <select
-                          id="filter-kiln"
-                          class="filter-input filter-select"
+                        <button
+                          type="button"
+                          id="filter-kiln-trigger"
+                          class="filter-input filter-dropdown-trigger"
+                          data-filter-key="kiln"
+                          aria-haspopup="dialog"
+                          aria-expanded="false"
                           aria-label="Filter by Kiln Number"
-                        ></select>
+                        >
+                          <span class="filter-trigger-text">အားလုံး</span>
+                          <svg class="filter-trigger-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                          </svg>
+                        </button>
                       </div>
                     </div>
                   </th>
@@ -301,11 +334,14 @@
                         <span class="sort-indicator" aria-hidden="true"></span>
                       </button>
                       <div class="th-filter-wrap no-print">
-                        <select
+                        <input
+                          type="search"
                           id="filter-remarks"
-                          class="filter-input filter-select"
+                          class="filter-input"
+                          placeholder="မှတ်ချက် ရှာရန်..."
                           aria-label="Filter by Remarks"
-                        ></select>
+                          autocomplete="off"
+                        />
                       </div>
                     </div>
                   </th>
@@ -519,6 +555,19 @@
           <button type="button" id="confirm-modal-cancel" class="btn btn-ghost" data-str="btnCancel">မလုပ်တော့ပါ</button>
           <button type="button" id="confirm-modal-proceed" class="btn btn-danger" data-str="btnConfirmDelete">ဖျက်သိမ်းမည်</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Column Checkbox Filter Popover (Positioned Dynamically Outside Table Overflow) -->
+    <div id="column-filter-popover" class="column-filter-popover no-print" hidden role="dialog" aria-label="Column Filter Options">
+      <div id="filter-popover-list" class="filter-popover-list" role="listbox" aria-multiselectable="true"></div>
+      <div class="filter-popover-footer">
+        <button type="button" id="filter-popover-clear" class="btn btn-ghost btn-xs" data-str="btnClearColumnFilter">
+          အားလုံး (ရှင်းမည်)
+        </button>
+        <button type="button" id="filter-popover-done" class="btn btn-primary btn-xs" data-str="btnCloseFilter">
+          ပိတ်မည်
+        </button>
       </div>
     </div>
 
