@@ -38,7 +38,7 @@ export const STRINGS = {
   placeholderSelectTruck: "ကားနံပါတ် ရွေးချယ်ပါ",
   placeholderSelectForest: "ထင်းတော ရွေးချယ်ပါ",
   placeholderSelectKiln: "ဖိုနံပါတ် ရွေးချယ်ပါ",
-  placeholderSelectWoodRetreive: "စုပုံ ပြန်ထုတ် ရွေးချယ်ပါ",
+  placeholderSelectWoodRetreive: "စုပုံ ပြန်ထုတ် ရွေးချယ်ပါ (လိုအပ်ပါက)",
   placeholderRemarks: "မှတ်ချက် ရေးသားရန် (လိုအပ်ပါက)",
   btnAddRecord: "သိမ်းဆည်းမည်",
 
@@ -142,7 +142,7 @@ export const STRINGS = {
   msgRecordDeleted: "မှတ်တမ်းကို ဖျက်သိမ်းပြီးပါပြီ။",
   msgOptionAdded: "\"{value}\" ကို စာရင်းသို့ ထည့်သွင်းပြီးပါပြီ။",
   msgOptionDeleted: "\"{value}\" ကို စာရင်းမှ ဖျက်သိမ်းပြီးပါပြီ။",
-  msgFillRequiredFields: "ကျေးဇူးပြု၍ ရက်စွဲ၊ ကားနံပါတ်၊ ထင်းတော၊ ဖိုနံပါတ်နှင့် စုပုံ ပြန်ထုတ်တို့ကို ပြည့်စုံစွာ ရွေးချယ်ပါ။",
+  msgFillRequiredFields: "ကျေးဇူးပြု၍ ရက်စွဲ၊ ကားနံပါတ်၊ ထင်းတောနှင့် ဖိုနံပါတ်တို့ကို ပြည့်စုံစွာ ရွေးချယ်ပါ။",
   msgEnterOptionValue: "ကျေးဇူးပြု၍ ထည့်သွင်းလိုသော စာသားကို ရိုက်ထည့်ပါ။",
   msgDuplicateOption: "\"{value}\" သည် စာရင်းထဲတွင် ရှိပြီးသား ဖြစ်ပါသည်။",
 

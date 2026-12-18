@@ -1762,7 +1762,7 @@ function bindEvents() {
     const wood_retreive = dom.addWoodRetreive.value.trim();
     const remarks = dom.addRemarks.value.trim();
 
-    if (!record_date || !truck_number || !wood_forest || !kiln_number || !wood_retreive) {
+    if (!record_date || !truck_number || !wood_forest || !kiln_number) {
       showToast(STRINGS.msgFillRequiredFields, "error");
       return;
     }
@@ -1778,6 +1778,7 @@ function bindEvents() {
         remarks,
       });
 
+      dom.addWoodRetreive.value = "";
       dom.addRemarks.value = "";
 
       renderFilterSelects();
