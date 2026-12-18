@@ -32,11 +32,13 @@ export const STRINGS = {
   labelFormTruck: "ကားနံပါတ်",
   labelFormForest: "ထင်းတော",
   labelFormKiln: "ဖိုနံပါတ်",
+  labelFormWoodRetreive: "စုပုံ ပြန်ထုတ်",
   labelFormRemarks: "မှတ်ချက်",
   labelOptionalTag: "(မထည့်လည်းရ)",
   placeholderSelectTruck: "ကားနံပါတ် ရွေးချယ်ပါ",
   placeholderSelectForest: "ထင်းတော ရွေးချယ်ပါ",
   placeholderSelectKiln: "ဖိုနံပါတ် ရွေးချယ်ပါ",
+  placeholderSelectWoodRetreive: "စုပုံ ပြန်ထုတ် ရွေးချယ်ပါ",
   placeholderRemarks: "မှတ်ချက် ရေးသားရန် (လိုအပ်ပါက)",
   btnAddRecord: "သိမ်းဆည်းမည်",
 
@@ -55,6 +57,7 @@ export const STRINGS = {
   colTruck: "ကားနံပါတ်",
   colForest: "ထင်းတော",
   colKiln: "ဖိုနံပါတ်",
+  colWoodRetreive: "စုပုံ ပြန်ထုတ်",
   colRemarks: "မှတ်ချက်",
   colActions: "လုပ်ဆောင်ချက်",
 
@@ -82,7 +85,7 @@ export const STRINGS = {
 
   // Dropdown Options Management Form (Under Table)
   optionsSectionTitle: "ရွေးချယ်မှုစာရင်းများ စီမံခန့်ခွဲရန်",
-  optionsSectionDesc: "အထက်ပါ ဇယားဖောင်တွင် ရွေးချယ်အသုံးပြုမည့် ကားနံပါတ်၊ ထင်းတောနှင့် ဖိုနံပါတ်များကို ထည့်သွင်း/ဖျက်သိမ်းနိုင်ပါသည်",
+  optionsSectionDesc: "အထက်ပါ ဇယားဖောင်တွင် ရွေးချယ်အသုံးပြုမည့် ကားနံပါတ်၊ ထင်းတော၊ ဖိုနံပါတ်နှင့် စုပုံ ပြန်ထုတ်များကို ထည့်သွင်း/ဖျက်သိမ်းနိုင်ပါသည်",
   btnExpandOptions: "ဖွင့်ရန်",
   btnCollapseOptions: "ပိတ်ရန်",
 
@@ -92,11 +95,28 @@ export const STRINGS = {
   optionPlaceholderForest: "ထင်းတောအမည်အသစ်",
   optionTitleKiln: "ဖိုနံပါတ်",
   optionPlaceholderKiln: "ဖိုနံပါတ်အသစ် (ဥပမာ ဖို-၁)",
+  optionTitleWoodRetreive: "စုပုံ ပြန်ထုတ်",
+  optionPlaceholderWoodRetreive: "စုပုံ ပြန်ထုတ်အသစ် (ဥပမာ စုပုံ)",
 
   btnAddOption: "ထည့်မည်",
   btnDeleteOption: "ဖျက်",
   optionEmptyList: "စာရင်းမရှိသေးပါ",
   optionCountSuffix: "ခု",
+
+  // Backup & Restore Section (Under Options, Collapsed by Default)
+  backupSectionTitle: "Backup & Restore",
+  backupSectionDesc: "မှတ်တမ်းဇယားနှင့် ရွေးချယ်မှုစာရင်းများကို JSON ဖိုင်ဖြင့် အရန်သိမ်းဆည်းခြင်းနှင့် ပြန်လည်ထည့်သွင်းခြင်း",
+  backupExportDesc: "မှတ်တမ်းဇယား (ကားနံပါတ်၊ ထင်းတော၊ ဖိုနံပါတ်၊ စုပုံ ပြန်ထုတ်၊ မှတ်ချက်) နှင့် ရွေးချယ်မှုစာရင်းများ အားလုံးကို JSON backup ဖိုင်အဖြစ် ဒေါင်းလုဒ်လုပ်သိမ်းဆည်းနိုင်ပါသည်။",
+  btnDownloadBackup: "Download Full Backup",
+  backupRestoreDesc: "ယခင် export လုပ်ထားသော JSON backup ဖိုင်ကို ရွေးချယ်ပြီး ပြန်လည်ထည့်သွင်းနိုင်ပါသည်။ ထပ်နေသော မှတ်တမ်းများကို အလိုအလျောက် ကျော်သွားမည် ဖြစ်ပါသည်။",
+  btnRestoreBackup: "Restore from Backup File",
+  btnRestoringBackup: "ပြန်လည်ထည့်သွင်းနေသည်...",
+  backupFootnote: "PostgreSQL အတွက် အချိန်မှန် အလိုအလျောက် backup နှင့် point-in-time recovery များကို Supabase project dashboard တွင် သီးခြား စီစဉ်သတ်မှတ်နိုင်ပါသည်။",
+  msgBackupDownloaded: "Backup JSON ဖိုင်ကို ဒေါင်းလုဒ်လုပ်ပြီးပါပြီ ({records} မှတ်တမ်း)။",
+  msgRestoreSuccess: "Restore ပြီးစီးပါပြီ — မှတ်တမ်း {addedRecords} ခု၊ စာရင်း {addedOptions} ခု ထည့်သွင်းပြီး {skipped} ခု ကျော်လွှားခဲ့ပါသည်။",
+  msgRestoreNothingNew: "ထပ်နေသော မှတ်တမ်းများဖြစ်၍ အသစ်ထည့်သွင်းရန် မရှိပါ ({skipped} ခု ကျော်လွှားခဲ့ပါသည်)။",
+  msgRestoreInvalidFile: "Backup JSON ဖိုင်ပုံစံ မမှန်ကန်ပါ သို့မဟုတ် မှတ်တမ်းအချက်အလက် မပါဝင်ပါ။",
+  msgRestoreError: "Backup ဖိုင်မှ ပြန်လည်ထည့်သွင်းရာတွင် အမှားအယွင်း ရှိနေပါသည်။",
 
   // Edit Record Modal
   editModalTitle: "မှတ်တမ်း ပြင်ဆင်ရန်",
@@ -122,7 +142,7 @@ export const STRINGS = {
   msgRecordDeleted: "မှတ်တမ်းကို ဖျက်သိမ်းပြီးပါပြီ။",
   msgOptionAdded: "\"{value}\" ကို စာရင်းသို့ ထည့်သွင်းပြီးပါပြီ။",
   msgOptionDeleted: "\"{value}\" ကို စာရင်းမှ ဖျက်သိမ်းပြီးပါပြီ။",
-  msgFillRequiredFields: "ကျေးဇူးပြု၍ ရက်စွဲ၊ ကားနံပါတ်၊ ထင်းတောနှင့် ဖိုနံပါတ်တို့ကို ပြည့်စုံစွာ ရွေးချယ်ပါ။",
+  msgFillRequiredFields: "ကျေးဇူးပြု၍ ရက်စွဲ၊ ကားနံပါတ်၊ ထင်းတော၊ ဖိုနံပါတ်နှင့် စုပုံ ပြန်ထုတ်တို့ကို ပြည့်စုံစွာ ရွေးချယ်ပါ။",
   msgEnterOptionValue: "ကျေးဇူးပြု၍ ထည့်သွင်းလိုသော စာသားကို ရိုက်ထည့်ပါ။",
   msgDuplicateOption: "\"{value}\" သည် စာရင်းထဲတွင် ရှိပြီးသား ဖြစ်ပါသည်။",
 

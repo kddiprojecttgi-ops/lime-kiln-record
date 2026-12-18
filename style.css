@@ -495,7 +495,7 @@ input[type="date"].form-control {
 
 .records-table {
   width: 100%;
-  min-width: 840px;
+  min-width: 980px;
   border-collapse: collapse;
   text-align: left;
   font-size: 14px;
@@ -805,6 +805,10 @@ input[type="date"].form-control {
   width: 135px;
 }
 
+.col-wood-retreive {
+  width: 155px;
+}
+
 .col-remarks {
   min-width: 180px;
 }
@@ -1005,7 +1009,7 @@ input[type="date"].form-control {
 
 .options-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
 }
 
@@ -1085,6 +1089,58 @@ input[type="date"].form-control {
   padding: 18px 12px;
   text-align: center;
   font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
+   Backup & Restore Section
+   ========================================================================== */
+
+.section-title-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-title-with-icon svg {
+  flex-shrink: 0;
+  color: var(--text-primary);
+}
+
+.backup-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.backup-subcard {
+  padding: 18px 20px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.backup-subcard-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+
+.backup-subcard-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.backup-footnote {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
   color: var(--text-muted);
 }
 

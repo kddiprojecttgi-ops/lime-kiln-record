@@ -39,11 +39,13 @@ const state = {
     truck: [],
     forest: [],
     kiln: [],
+    wood_retreive: [],
   },
   filterOptionsCache: {
     truck: [],
     forest: [],
     kiln: [],
+    wood_retreive: [],
   },
   filters: {
     date: "",
@@ -52,6 +54,7 @@ const state = {
     truck: [],
     forest: [],
     kiln: [],
+    wood_retreive: [],
     remarks: "",
   },
   activePopoverKey: null,
@@ -81,6 +84,7 @@ const dom = {
   addTruck: document.getElementById("add-truck"),
   addForest: document.getElementById("add-forest"),
   addKiln: document.getElementById("add-kiln"),
+  addWoodRetreive: document.getElementById("add-wood-retreive"),
   addRemarks: document.getElementById("add-remarks"),
   addSubmitBtn: document.getElementById("add-record-submit"),
 
@@ -101,6 +105,7 @@ const dom = {
   filterTruckTrigger: document.getElementById("filter-truck-trigger"),
   filterForestTrigger: document.getElementById("filter-forest-trigger"),
   filterKilnTrigger: document.getElementById("filter-kiln-trigger"),
+  filterWoodRetreiveTrigger: document.getElementById("filter-wood-retreive-trigger"),
   filterRemarks: document.getElementById("filter-remarks"),
   columnFilterPopover: document.getElementById("column-filter-popover"),
   filterPopoverList: document.getElementById("filter-popover-list"),
@@ -121,12 +126,24 @@ const dom = {
   inputOptionTruck: document.getElementById("input-option-truck"),
   inputOptionForest: document.getElementById("input-option-forest"),
   inputOptionKiln: document.getElementById("input-option-kiln"),
+  inputOptionWoodRetreive: document.getElementById("input-option-wood-retreive"),
   listOptionTruck: document.getElementById("list-option-truck"),
   listOptionForest: document.getElementById("list-option-forest"),
   listOptionKiln: document.getElementById("list-option-kiln"),
+  listOptionWoodRetreive: document.getElementById("list-option-wood-retreive"),
   countTruck: document.getElementById("count-truck"),
   countForest: document.getElementById("count-forest"),
   countKiln: document.getElementById("count-kiln"),
+  countWoodRetreive: document.getElementById("count-wood-retreive"),
+
+  // Backup & Restore (Collapsible)
+  toggleBackupBtn: document.getElementById("toggle-backup-btn"),
+  toggleBackupLabel: document.getElementById("toggle-backup-label"),
+  backupRestoreBody: document.getElementById("backup-restore-body"),
+  downloadBackupBtn: document.getElementById("download-backup-btn"),
+  restoreBackupBtn: document.getElementById("restore-backup-btn"),
+  restoreBackupLabel: document.getElementById("restore-backup-label"),
+  restoreFileInput: document.getElementById("restore-file-input"),
 
   // Edit Modal
   editModal: document.getElementById("edit-modal"),
@@ -136,6 +153,7 @@ const dom = {
   editTruck: document.getElementById("edit-truck"),
   editForest: document.getElementById("edit-forest"),
   editKiln: document.getElementById("edit-kiln"),
+  editWoodRetreive: document.getElementById("edit-wood-retreive"),
   editRemarks: document.getElementById("edit-remarks"),
   editModalClose: document.getElementById("edit-modal-close"),
   editModalCancel: document.getElementById("edit-modal-cancel"),
@@ -172,6 +190,9 @@ function applyStrings() {
   if (dom.inputOptionTruck) dom.inputOptionTruck.placeholder = STRINGS.optionPlaceholderTruck;
   if (dom.inputOptionForest) dom.inputOptionForest.placeholder = STRINGS.optionPlaceholderForest;
   if (dom.inputOptionKiln) dom.inputOptionKiln.placeholder = STRINGS.optionPlaceholderKiln;
+  if (dom.inputOptionWoodRetreive) {
+    dom.inputOptionWoodRetreive.placeholder = STRINGS.optionPlaceholderWoodRetreive;
+  }
 }
 
 function getTodayISO() {
@@ -248,17 +269,20 @@ function loadFromLocalStorage() {
     const parsedRecords = rawRecords ? JSON.parse(rawRecords) : [];
     const parsedOptions = rawOptions
       ? JSON.parse(rawOptions)
-      : { truck: [], forest: [], kiln: [] };
+      : { truck: [], forest: [], kiln: [], wood_retreive: [] };
 
     state.records = Array.isArray(parsedRecords) ? parsedRecords : [];
     state.options = {
       truck: Array.isArray(parsedOptions?.truck) ? parsedOptions.truck : [],
       forest: Array.isArray(parsedOptions?.forest) ? parsedOptions.forest : [],
       kiln: Array.isArray(parsedOptions?.kiln) ? parsedOptions.kiln : [],
+      wood_retreive: Array.isArray(parsedOptions?.wood_retreive)
+        ? parsedOptions.wood_retreive
+        : [],
     };
   } catch {
     state.records = [];
-    state.options = { truck: [], forest: [], kiln: [] };
+    state.options = { truck: [], forest: [], kiln: [], wood_retreive: [] };
   }
 }
 
@@ -310,7 +334,7 @@ async function loadInitialData() {
     ]);
 
     state.records = Array.isArray(recordsData) ? recordsData : [];
-    state.options = { truck: [], forest: [], kiln: [] };
+    state.options = { truck: [], forest: [], kiln: [], wood_retreive: [] };
 
     if (Array.isArray(optionsData)) {
       optionsData.forEach((item) => {
@@ -445,6 +469,7 @@ async function createOption(category, value) {
     ...state.options.truck,
     ...state.options.forest,
     ...state.options.kiln,
+    ...state.options.wood_retreive,
   ];
   const localOpt = {
     id: getNextSequentialId(allOptions),
@@ -474,6 +499,328 @@ async function deleteOption(category, id) {
 }
 
 // =============================================================================
+// Backup & Restore (JSON Export / Duplicate-Skipping Restore)
+// =============================================================================
+
+function getCreatedAtStamp(value) {
+  if (!value || typeof value !== "string") return "";
+  const ms = Date.parse(value);
+  return Number.isNaN(ms) ? "" : String(ms);
+}
+
+function getRecordBaseSignature(rec) {
+  return [
+    (rec.record_date || "").trim(),
+    (rec.truck_number || "").trim(),
+    (rec.wood_forest || "").trim(),
+    (rec.kiln_number || "").trim(),
+    (rec.wood_retreive || "").trim(),
+    (rec.remarks || "").trim(),
+  ].join("\u0000");
+}
+
+function handleDownloadBackup() {
+  const backupPayload = {
+    app: "lime-kiln-record",
+    version: 1,
+    exported_at: new Date().toISOString(),
+    records: state.records.map((rec) => ({
+      id: rec.id,
+      record_date: rec.record_date || "",
+      truck_number: rec.truck_number || "",
+      wood_forest: rec.wood_forest || "",
+      kiln_number: rec.kiln_number || "",
+      wood_retreive: rec.wood_retreive || "",
+      remarks: rec.remarks || "",
+      created_at: rec.created_at || "",
+    })),
+    options: {
+      truck: state.options.truck.map((opt) => ({
+        id: opt.id,
+        category: "truck",
+        value: opt.value,
+      })),
+      forest: state.options.forest.map((opt) => ({
+        id: opt.id,
+        category: "forest",
+        value: opt.value,
+      })),
+      kiln: state.options.kiln.map((opt) => ({
+        id: opt.id,
+        category: "kiln",
+        value: opt.value,
+      })),
+      wood_retreive: state.options.wood_retreive.map((opt) => ({
+        id: opt.id,
+        category: "wood_retreive",
+        value: opt.value,
+      })),
+    },
+  };
+
+  const jsonString = JSON.stringify(backupPayload, null, 2);
+  const blob = new Blob([jsonString], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `lime-kiln-record-backup-${getTodayISO()}.json`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast(
+    STRINGS.msgBackupDownloaded.replace("{records}", String(state.records.length)),
+    "success"
+  );
+}
+
+function extractBackupOptions(rawOptions) {
+  const result = [];
+  const validCategories = ["truck", "forest", "kiln", "wood_retreive"];
+
+  if (Array.isArray(rawOptions)) {
+    rawOptions.forEach((item) => {
+      const category = typeof item?.category === "string" ? item.category.trim() : "";
+      const value = typeof item?.value === "string" ? item.value.trim() : "";
+      if (validCategories.includes(category) && value) {
+        result.push({ category, value });
+      }
+    });
+  } else if (rawOptions && typeof rawOptions === "object") {
+    validCategories.forEach((category) => {
+      const list = rawOptions[category];
+      if (!Array.isArray(list)) return;
+      list.forEach((item) => {
+        const value =
+          typeof item === "string"
+            ? item.trim()
+            : typeof item?.value === "string"
+              ? item.value.trim()
+              : "";
+        if (value) {
+          result.push({ category, value });
+        }
+      });
+    });
+  }
+
+  return result;
+}
+
+async function restoreFromBackupFile(file) {
+  if (!file) return;
+
+  let parsed;
+  try {
+    const text = await file.text();
+    parsed = JSON.parse(text);
+  } catch {
+    showToast(STRINGS.msgRestoreInvalidFile, "error");
+    return;
+  }
+
+  if (!parsed || typeof parsed !== "object") {
+    showToast(STRINGS.msgRestoreInvalidFile, "error");
+    return;
+  }
+
+  const hasRecordsProp = Array.isArray(parsed.records);
+  const hasOptionsProp =
+    Array.isArray(parsed.options) || (parsed.options && typeof parsed.options === "object");
+
+  if (!hasRecordsProp && !hasOptionsProp) {
+    showToast(STRINGS.msgRestoreInvalidFile, "error");
+    return;
+  }
+
+  const incomingOptions = hasOptionsProp ? extractBackupOptions(parsed.options) : [];
+  const incomingRecords = hasRecordsProp ? parsed.records : [];
+
+  // 1. Deduplicate Dropdown Options (case-insensitive per category)
+  const existingOptionKeys = {
+    truck: new Set(state.options.truck.map((o) => (o.value || "").trim().toLowerCase())),
+    forest: new Set(state.options.forest.map((o) => (o.value || "").trim().toLowerCase())),
+    kiln: new Set(state.options.kiln.map((o) => (o.value || "").trim().toLowerCase())),
+    wood_retreive: new Set(
+      state.options.wood_retreive.map((o) => (o.value || "").trim().toLowerCase())
+    ),
+  };
+
+  const optionsToInsert = [];
+  let skippedCount = 0;
+
+  incomingOptions.forEach(({ category, value }) => {
+    const norm = value.toLowerCase();
+    if (existingOptionKeys[category].has(norm)) {
+      skippedCount += 1;
+    } else {
+      existingOptionKeys[category].add(norm);
+      optionsToInsert.push({ category, value });
+    }
+  });
+
+  // 2. Deduplicate Records against existing DB records
+  const existingStrictKeys = new Set();
+  const existingBaseKeys = new Set();
+
+  state.records.forEach((rec) => {
+    const baseKey = getRecordBaseSignature(rec);
+    existingBaseKeys.add(baseKey);
+    const stamp = getCreatedAtStamp(rec.created_at);
+    if (stamp) {
+      existingStrictKeys.add(`${baseKey}\u0000${stamp}`);
+    }
+  });
+
+  const recordsToInsert = [];
+
+  incomingRecords.forEach((raw) => {
+    if (!raw || typeof raw !== "object") return;
+    const record_date = typeof raw.record_date === "string" ? raw.record_date.trim() : "";
+    const truck_number = typeof raw.truck_number === "string" ? raw.truck_number.trim() : "";
+    const wood_forest = typeof raw.wood_forest === "string" ? raw.wood_forest.trim() : "";
+    const kiln_number = typeof raw.kiln_number === "string" ? raw.kiln_number.trim() : "";
+    const wood_retreive = typeof raw.wood_retreive === "string" ? raw.wood_retreive.trim() : "";
+    const remarks = typeof raw.remarks === "string" ? raw.remarks.trim() : "";
+    const createdAtRaw = typeof raw.created_at === "string" ? raw.created_at.trim() : "";
+
+    if (!record_date || !truck_number || !wood_forest || !kiln_number) {
+      return;
+    }
+
+    const normalized = {
+      record_date,
+      truck_number,
+      wood_forest,
+      kiln_number,
+      wood_retreive,
+      remarks,
+    };
+
+    const baseKey = getRecordBaseSignature(normalized);
+    const stamp = getCreatedAtStamp(createdAtRaw);
+    const strictKey = stamp ? `${baseKey}\u0000${stamp}` : "";
+
+    const isDuplicate = strictKey
+      ? existingStrictKeys.has(strictKey)
+      : existingBaseKeys.has(baseKey);
+
+    if (isDuplicate) {
+      skippedCount += 1;
+      return;
+    }
+
+    existingBaseKeys.add(baseKey);
+    if (strictKey) {
+      existingStrictKeys.add(strictKey);
+    }
+
+    recordsToInsert.push(
+      createdAtRaw && stamp ? { ...normalized, created_at: createdAtRaw } : normalized
+    );
+  });
+
+  if (optionsToInsert.length === 0 && recordsToInsert.length === 0) {
+    if (skippedCount > 0) {
+      showToast(
+        STRINGS.msgRestoreNothingNew.replace("{skipped}", String(skippedCount)),
+        "info"
+      );
+    } else {
+      showToast(STRINGS.msgRestoreInvalidFile, "error");
+    }
+    return;
+  }
+
+  // 3. Persist new options & records in chunks
+  const CHUNK_SIZE = 100;
+  let addedOptionsCount = 0;
+  let addedRecordsCount = 0;
+
+  if (state.storageMode === "supabase") {
+    for (let i = 0; i < optionsToInsert.length; i += CHUNK_SIZE) {
+      const chunk = optionsToInsert.slice(i, i + CHUNK_SIZE);
+      const inserted = await supabaseRequest(TABLES.options, {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: chunk,
+      });
+      if (Array.isArray(inserted)) {
+        inserted.forEach((item) => {
+          if (item && state.options[item.category]) {
+            state.options[item.category].push({
+              id: item.id,
+              category: item.category,
+              value: item.value,
+            });
+            addedOptionsCount += 1;
+          }
+        });
+      }
+    }
+
+    for (let i = 0; i < recordsToInsert.length; i += CHUNK_SIZE) {
+      const chunk = recordsToInsert.slice(i, i + CHUNK_SIZE);
+      const inserted = await supabaseRequest(TABLES.records, {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: chunk,
+      });
+      if (Array.isArray(inserted)) {
+        inserted.forEach((row) => {
+          state.records.push(row);
+          addedRecordsCount += 1;
+        });
+      }
+    }
+  } else {
+    const allOpts = [
+      ...state.options.truck,
+      ...state.options.forest,
+      ...state.options.kiln,
+      ...state.options.wood_retreive,
+    ];
+    let nextOptId = getNextSequentialId(allOpts);
+    optionsToInsert.forEach(({ category, value }) => {
+      state.options[category].push({ id: nextOptId, category, value });
+      nextOptId += 1;
+      addedOptionsCount += 1;
+    });
+
+    let nextRecId = getNextSequentialId(state.records);
+    recordsToInsert.forEach((rec) => {
+      state.records.push({
+        id: nextRecId,
+        ...rec,
+        created_at: rec.created_at || new Date().toISOString(),
+      });
+      nextRecId += 1;
+      addedRecordsCount += 1;
+    });
+  }
+
+  state.records.sort((a, b) => {
+    const dateCmp = (b.record_date || "").localeCompare(a.record_date || "");
+    if (dateCmp !== 0) return dateCmp;
+    return (b.created_at || "").localeCompare(a.created_at || "");
+  });
+
+  saveToLocalStorage();
+  state.currentPage = 1;
+  renderAll();
+
+  showToast(
+    STRINGS.msgRestoreSuccess
+      .replace("{addedRecords}", String(addedRecordsCount))
+      .replace("{addedOptions}", String(addedOptionsCount))
+      .replace("{skipped}", String(skippedCount)),
+    "success"
+  );
+}
+
+// =============================================================================
 // Filtering & Sorting
 // =============================================================================
 
@@ -484,6 +831,7 @@ function getFilteredAndSortedRecords() {
   const fTruck = state.filters.truck;
   const fForest = state.filters.forest;
   const fKiln = state.filters.kiln;
+  const fWoodRetreive = state.filters.wood_retreive;
   const fRemarks = state.filters.remarks.trim().toLowerCase();
 
   const filtered = state.records.filter((rec) => {
@@ -495,6 +843,7 @@ function getFilteredAndSortedRecords() {
     if (fTruck.length > 0 && !fTruck.includes(rec.truck_number || "")) return false;
     if (fForest.length > 0 && !fForest.includes(rec.wood_forest || "")) return false;
     if (fKiln.length > 0 && !fKiln.includes(rec.kiln_number || "")) return false;
+    if (fWoodRetreive.length > 0 && !fWoodRetreive.includes(rec.wood_retreive || "")) return false;
     if (fRemarks && !(rec.remarks || "").toLowerCase().includes(fRemarks)) return false;
 
     return true;
@@ -529,6 +878,7 @@ function hasActiveFilters() {
     state.filters.truck.length > 0 ||
     state.filters.forest.length > 0 ||
     state.filters.kiln.length > 0 ||
+    state.filters.wood_retreive.length > 0 ||
     state.filters.remarks.trim()
   );
 }
@@ -592,6 +942,12 @@ function renderDropdownSelects() {
   populateSelectElement(dom.addTruck, state.options.truck, STRINGS.placeholderSelectTruck, true);
   populateSelectElement(dom.addForest, state.options.forest, STRINGS.placeholderSelectForest, true);
   populateSelectElement(dom.addKiln, state.options.kiln, STRINGS.placeholderSelectKiln, true);
+  populateSelectElement(
+    dom.addWoodRetreive,
+    state.options.wood_retreive,
+    STRINGS.placeholderSelectWoodRetreive,
+    true
+  );
 }
 
 function getFilterTriggersMap() {
@@ -599,6 +955,7 @@ function getFilterTriggersMap() {
     truck: dom.filterTruckTrigger,
     forest: dom.filterForestTrigger,
     kiln: dom.filterKilnTrigger,
+    wood_retreive: dom.filterWoodRetreiveTrigger,
   };
 }
 
@@ -691,6 +1048,7 @@ function renderActiveFiltersBar() {
     { key: "truck", colLabel: STRINGS.colTruck },
     { key: "forest", colLabel: STRINGS.colForest },
     { key: "kiln", colLabel: STRINGS.colKiln },
+    { key: "wood_retreive", colLabel: STRINGS.colWoodRetreive },
   ];
 
   multiCols.forEach(({ key, colLabel }) => {
@@ -895,9 +1253,10 @@ function renderFilterSelects() {
   state.filterOptionsCache.truck = buildCategoryEntries("truck", "truck_number");
   state.filterOptionsCache.forest = buildCategoryEntries("forest", "wood_forest");
   state.filterOptionsCache.kiln = buildCategoryEntries("kiln", "kiln_number");
+  state.filterOptionsCache.wood_retreive = buildCategoryEntries("wood_retreive", "wood_retreive");
 
   // Prune any checked values that no longer exist
-  ["truck", "forest", "kiln"].forEach((key) => {
+  ["truck", "forest", "kiln", "wood_retreive"].forEach((key) => {
     const validSet = new Set(state.filterOptionsCache[key].map((item) => item.value));
     state.filters[key] = (state.filters[key] || []).filter((val) => validSet.has(val));
   });
@@ -914,6 +1273,11 @@ function renderOptionManagers() {
     { category: "truck", listEl: dom.listOptionTruck, countEl: dom.countTruck },
     { category: "forest", listEl: dom.listOptionForest, countEl: dom.countForest },
     { category: "kiln", listEl: dom.listOptionKiln, countEl: dom.countKiln },
+    {
+      category: "wood_retreive",
+      listEl: dom.listOptionWoodRetreive,
+      countEl: dom.countWoodRetreive,
+    },
   ];
 
   configs.forEach(({ category, listEl, countEl }) => {
@@ -989,7 +1353,7 @@ function renderTable() {
   if (state.isLoading) {
     dom.recordsTbody.innerHTML = `
       <tr>
-        <td colspan="7" class="table-state-cell">
+        <td colspan="8" class="table-state-cell">
           <div class="state-box">
             <div class="skeleton-bar" style="margin-bottom: 10px;"></div>
             <p class="state-desc">${escapeHtml(STRINGS.loadingRecordsText)}</p>
@@ -1016,7 +1380,7 @@ function renderTable() {
     if (dom.tablePagination) dom.tablePagination.hidden = true;
     const tr = document.createElement("tr");
     const td = document.createElement("td");
-    td.colSpan = 7;
+    td.colSpan = 8;
     td.className = "table-state-cell";
 
     const box = document.createElement("div");
@@ -1086,7 +1450,16 @@ function renderTable() {
     tdKiln.setAttribute("data-label", STRINGS.colKiln);
     tdKiln.textContent = record.kiln_number || "";
 
-    // 5. Remarks Column
+    // 5. Wood Retrieve Column
+    const tdWoodRetreive = document.createElement("td");
+    tdWoodRetreive.className = "col-wood-retreive";
+    tdWoodRetreive.setAttribute("data-label", STRINGS.colWoodRetreive);
+    tdWoodRetreive.textContent =
+      record.wood_retreive && record.wood_retreive.trim() !== ""
+        ? record.wood_retreive
+        : STRINGS.emptyRemarksFallback;
+
+    // 6. Remarks Column
     const tdRemarks = document.createElement("td");
     tdRemarks.className = "col-remarks remarks-text";
     tdRemarks.setAttribute("data-label", STRINGS.colRemarks);
@@ -1095,7 +1468,7 @@ function renderTable() {
         ? record.remarks
         : STRINGS.emptyRemarksFallback;
 
-    // 6. Actions Column (Hidden in Print)
+    // 7. Actions Column (Hidden in Print)
     const tdActions = document.createElement("td");
     tdActions.className = "col-actions row-actions-cell no-print";
     tdActions.setAttribute("data-label", STRINGS.colActions);
@@ -1131,6 +1504,7 @@ function renderTable() {
     tr.appendChild(tdTruck);
     tr.appendChild(tdForest);
     tr.appendChild(tdKiln);
+    tr.appendChild(tdWoodRetreive);
     tr.appendChild(tdRemarks);
     tr.appendChild(tdActions);
 
@@ -1257,6 +1631,13 @@ function openEditModal(record) {
     false,
     record.kiln_number
   );
+  populateSelectElement(
+    dom.editWoodRetreive,
+    state.options.wood_retreive,
+    STRINGS.placeholderSelectWoodRetreive,
+    false,
+    record.wood_retreive
+  );
 
   dom.editModal.hidden = false;
   dom.editDate.focus();
@@ -1320,6 +1701,11 @@ function preparePrintReport() {
     if (state.filters.kiln.length > 0) {
       activeParts.push(`${STRINGS.colKiln}: ${state.filters.kiln.join(", ")}`);
     }
+    if (state.filters.wood_retreive.length > 0) {
+      activeParts.push(
+        `${STRINGS.colWoodRetreive}: ${state.filters.wood_retreive.join(", ")}`
+      );
+    }
     if (state.filters.remarks.trim()) {
       activeParts.push(`${STRINGS.colRemarks}: ${state.filters.remarks.trim()}`);
     }
@@ -1373,9 +1759,10 @@ function bindEvents() {
     const truck_number = dom.addTruck.value.trim();
     const wood_forest = dom.addForest.value.trim();
     const kiln_number = dom.addKiln.value.trim();
+    const wood_retreive = dom.addWoodRetreive.value.trim();
     const remarks = dom.addRemarks.value.trim();
 
-    if (!record_date || !truck_number || !wood_forest || !kiln_number) {
+    if (!record_date || !truck_number || !wood_forest || !kiln_number || !wood_retreive) {
       showToast(STRINGS.msgFillRequiredFields, "error");
       return;
     }
@@ -1387,6 +1774,7 @@ function bindEvents() {
         truck_number,
         wood_forest,
         kiln_number,
+        wood_retreive,
         remarks,
       });
 
@@ -1509,6 +1897,7 @@ function bindEvents() {
       truck: [],
       forest: [],
       kiln: [],
+      wood_retreive: [],
       remarks: "",
     };
     if (dom.filterDate) dom.filterDate.value = "";
@@ -1597,6 +1986,7 @@ function bindEvents() {
     const truck_number = dom.editTruck.value.trim();
     const wood_forest = dom.editForest.value.trim();
     const kiln_number = dom.editKiln.value.trim();
+    const wood_retreive = dom.editWoodRetreive.value.trim();
     const remarks = dom.editRemarks.value.trim();
 
     if (!id || !record_date || !truck_number || !wood_forest || !kiln_number) {
@@ -1612,6 +2002,7 @@ function bindEvents() {
         truck_number,
         wood_forest,
         kiln_number,
+        wood_retreive,
         remarks,
       });
       closeEditModal();
@@ -1681,6 +2072,45 @@ function bindEvents() {
       dom.toggleOptionsLabel.textContent = isCurrentlyHidden
         ? STRINGS.btnCollapseOptions
         : STRINGS.btnExpandOptions;
+    }
+  });
+
+  // Collapsible Backup & Restore Section Toggle
+  dom.toggleBackupBtn?.addEventListener("click", () => {
+    if (!dom.backupRestoreBody || !dom.toggleBackupBtn) return;
+    const isCurrentlyHidden = dom.backupRestoreBody.hidden;
+    dom.backupRestoreBody.hidden = !isCurrentlyHidden;
+    dom.toggleBackupBtn.setAttribute("aria-expanded", isCurrentlyHidden ? "true" : "false");
+    if (dom.toggleBackupLabel) {
+      dom.toggleBackupLabel.textContent = isCurrentlyHidden
+        ? STRINGS.btnCollapseOptions
+        : STRINGS.btnExpandOptions;
+    }
+  });
+
+  // Backup Download & File Restore Actions
+  dom.downloadBackupBtn?.addEventListener("click", handleDownloadBackup);
+
+  dom.restoreBackupBtn?.addEventListener("click", () => {
+    dom.restoreFileInput?.click();
+  });
+
+  dom.restoreFileInput?.addEventListener("change", async () => {
+    const file = dom.restoreFileInput?.files?.[0];
+    if (!file) return;
+
+    if (dom.restoreBackupBtn) dom.restoreBackupBtn.disabled = true;
+    if (dom.restoreBackupLabel) dom.restoreBackupLabel.textContent = STRINGS.btnRestoringBackup;
+
+    try {
+      await restoreFromBackupFile(file);
+    } catch (err) {
+      console.error("Restore failed:", err);
+      showToast(STRINGS.msgRestoreError, "error");
+    } finally {
+      if (dom.restoreFileInput) dom.restoreFileInput.value = "";
+      if (dom.restoreBackupBtn) dom.restoreBackupBtn.disabled = false;
+      if (dom.restoreBackupLabel) dom.restoreBackupLabel.textContent = STRINGS.btnRestoreBackup;
     }
   });
 

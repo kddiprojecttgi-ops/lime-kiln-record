@@ -141,6 +141,14 @@
                 <select id="add-kiln" name="kiln_number" class="form-control" required></select>
               </div>
 
+              <div class="field-group">
+                <label for="add-wood-retreive" class="field-label">
+                  <span data-str="labelFormWoodRetreive">စုပုံ ပြန်ထုတ်</span>
+                  <span class="required-mark" aria-hidden="true">*</span>
+                </label>
+                <select id="add-wood-retreive" name="wood_retreive" class="form-control" required></select>
+              </div>
+
               <div class="field-group field-remarks">
                 <label for="add-remarks" class="field-label">
                   <span data-str="labelFormRemarks">မှတ်ချက်</span>
@@ -327,6 +335,30 @@
                       </div>
                     </div>
                   </th>
+                  <th scope="col" class="col-wood-retreive">
+                    <div class="th-stack">
+                      <button type="button" class="sort-btn" data-sort-col="wood_retreive">
+                        <span data-str="colWoodRetreive">စုပုံ ပြန်ထုတ်</span>
+                        <span class="sort-indicator" aria-hidden="true"></span>
+                      </button>
+                      <div class="th-filter-wrap no-print">
+                        <button
+                          type="button"
+                          id="filter-wood-retreive-trigger"
+                          class="filter-input filter-dropdown-trigger"
+                          data-filter-key="wood_retreive"
+                          aria-haspopup="dialog"
+                          aria-expanded="false"
+                          aria-label="Filter by Wood Retrieve"
+                        >
+                          <span class="filter-trigger-text">အားလုံး</span>
+                          <svg class="filter-trigger-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                  </th>
                   <th scope="col" class="col-remarks">
                     <div class="th-stack">
                       <button type="button" class="sort-btn" data-sort-col="remarks">
@@ -462,6 +494,103 @@
                 </form>
                 <ul id="list-option-kiln" class="option-list" aria-label="Kiln Numbers List"></ul>
               </div>
+
+              <!-- Wood Retrieve Manager -->
+              <div class="option-column" data-category="wood_retreive">
+                <div class="option-col-header">
+                  <h3 class="option-col-title" data-str="optionTitleWoodRetreive">စုပုံ ပြန်ထုတ်</h3>
+                  <span id="count-wood-retreive" class="option-col-count">0</span>
+                </div>
+                <form class="option-add-form" data-category="wood_retreive" novalidate>
+                  <input
+                    type="text"
+                    id="input-option-wood-retreive"
+                    class="form-control"
+                    maxlength="80"
+                    required
+                    placeholder="စုပုံ ပြန်ထုတ်အသစ်"
+                  />
+                  <button type="submit" class="btn btn-secondary" data-str="btnAddOption">ထည့်မည်</button>
+                </form>
+                <ul id="list-option-wood-retreive" class="option-list" aria-label="Wood Retrieve List"></ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Backup & Restore (Under Options Management, Collapsed by Default) -->
+        <section id="backup-restore-section" class="surface-panel collapsible-panel no-print" aria-labelledby="backup-heading">
+          <button
+            type="button"
+            id="toggle-backup-btn"
+            class="collapsible-trigger"
+            aria-expanded="false"
+            aria-controls="backup-restore-body"
+          >
+            <div class="collapsible-header-text">
+              <h2 id="backup-heading" class="section-title section-title-with-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                  <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                  <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                </svg>
+                <span data-str="backupSectionTitle">Backup &amp; Restore</span>
+              </h2>
+              <p class="section-desc" data-str="backupSectionDesc">
+                မှတ်တမ်းဇယားနှင့် ရွေးချယ်မှုစာရင်းများကို JSON ဖိုင်ဖြင့် အရန်သိမ်းဆည်းခြင်းနှင့် ပြန်လည်ထည့်သွင်းခြင်း
+              </p>
+            </div>
+            <span class="collapsible-toggle-indicator">
+              <span id="toggle-backup-label" data-str="btnExpandOptions">ဖွင့်ရန်</span>
+              <svg class="collapsible-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </span>
+          </button>
+
+          <div id="backup-restore-body" class="collapsible-body" hidden>
+            <div class="backup-stack">
+              <div class="backup-subcard">
+                <p class="backup-subcard-desc" data-str="backupExportDesc">
+                  မှတ်တမ်းဇယား (ကားနံပါတ်၊ ထင်းတော၊ ဖိုနံပါတ်၊ မှတ်ချက်) နှင့် ရွေးချယ်မှုစာရင်းများ အားလုံးကို JSON backup ဖိုင်အဖြစ် ဒေါင်းလုဒ်လုပ်သိမ်းဆည်းနိုင်ပါသည်။
+                </p>
+                <div class="backup-subcard-actions">
+                  <button type="button" id="download-backup-btn" class="btn btn-primary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                      <polyline points="7 10 12 15 17 10"></polyline>
+                      <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    <span data-str="btnDownloadBackup">Download Full Backup</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="backup-subcard">
+                <p class="backup-subcard-desc" data-str="backupRestoreDesc">
+                  ယခင် export လုပ်ထားသော JSON backup ဖိုင်ကို ရွေးချယ်ပြီး ပြန်လည်ထည့်သွင်းနိုင်ပါသည်။ ထပ်နေသော မှတ်တမ်းများကို အလိုအလျောက် ကျော်သွားမည် ဖြစ်ပါသည်။
+                </p>
+                <div class="backup-subcard-actions">
+                  <input
+                    type="file"
+                    id="restore-file-input"
+                    accept=".json,application/json"
+                    hidden
+                  />
+                  <button type="button" id="restore-backup-btn" class="btn btn-secondary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                      <polyline points="17 8 12 3 7 8"></polyline>
+                      <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                    <span id="restore-backup-label" data-str="btnRestoreBackup">Restore from Backup File</span>
+                  </button>
+                </div>
+              </div>
+
+              <p class="backup-footnote" data-str="backupFootnote">
+                PostgreSQL အတွက် အချိန်မှန် အလိုအလျောက် backup နှင့် point-in-time recovery များကို Supabase project dashboard တွင် သီးခြား စီစဉ်သတ်မှတ်နိုင်ပါသည်။
+              </p>
             </div>
           </div>
         </section>
@@ -515,6 +644,13 @@
                 <span class="required-mark" aria-hidden="true">*</span>
               </label>
               <select id="edit-kiln" class="form-control" required></select>
+            </div>
+
+            <div class="field-group">
+              <label for="edit-wood-retreive" class="field-label">
+                <span data-str="labelFormWoodRetreive">စုပုံ ပြန်ထုတ်</span>
+              </label>
+              <select id="edit-wood-retreive" class="form-control"></select>
             </div>
 
             <div class="field-group">
