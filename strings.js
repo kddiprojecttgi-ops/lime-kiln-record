@@ -49,7 +49,6 @@ export const STRINGS = {
   btnPrevPage: "ရှေ့စာမျက်နှာ",
   btnNextPage: "နောက်စာမျက်နှာ",
   btnClearFilters: "စစ်ထုတ်မှု ရှင်းမည်",
-  btnSortTooltip: "အစီအစဉ်ပြောင်းရန်",
 
   // Exact Table Column Titles
   colNo: "No",

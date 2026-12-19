@@ -37,11 +37,29 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // Cache-first for static icon files so shortcuts/favicons respond instantly
+  if (/\.(png|ico)$/i.test(url.pathname)) {
+    event.respondWith(
+      caches.match(request).then(
+        (cached) =>
+          cached ||
+          fetch(request).then((response) => {
+            if (response && response.ok) {
+              const copy = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
+            }
+            return response;
+          })
+      )
+    );
+    return;
+  }
+
   // Network-first so reloads and deployments always serve the latest app
   event.respondWith(
     fetch(request)
       .then((response) => {
-        if (response && response.ok && url.pathname.startsWith("/")) {
+        if (response && response.ok) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
         }
