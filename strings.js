@@ -18,6 +18,13 @@ export const STRINGS = {
   navManageOptions: "စာရင်းစီမံရန်",
   btnReloadPage: "ပြန်လည်စတင်မည်",
   btnPrintPdf: "PDF ထုတ်ရန်",
+  reloadOverlayTitle: "အချက်အလက်များ ပြန်လည်ရယူနေပါသည်",
+  reloadStepConnect: "ချိတ်ဆက်မှု စစ်ဆေးနေသည်...",
+  reloadStepRecords: "မှတ်တမ်းဇယား ရယူနေသည်...",
+  reloadStepOptions: "ရွေးချယ်မှုစာရင်းများ ပြင်ဆင်နေသည်...",
+  reloadStepDone: "ပြန်လည်စတင်ပြီးပါပြီ",
+  reloadStepOffline: "Local Storage မှ ပြန်လည်ဖွင့်ပြီးပါပြီ",
+  msgReloadComplete: "နောက်ဆုံးရ အချက်အလက်များကို ပြန်လည်ရယူပြီးပါပြီ။",
 
   // Month abbreviations used for Date format: DD-MMM-YYYY (e.g. 20-Jan-2026)
   monthNamesShort: [
@@ -115,6 +122,7 @@ export const STRINGS = {
   msgRestoreSuccess: "Restore ပြီးစီးပါပြီ — မှတ်တမ်း {addedRecords} ခု၊ စာရင်း {addedOptions} ခု ထည့်သွင်းပြီး {skipped} ခု ကျော်လွှားခဲ့ပါသည်။",
   msgRestoreNothingNew: "ထပ်နေသော မှတ်တမ်းများဖြစ်၍ အသစ်ထည့်သွင်းရန် မရှိပါ ({skipped} ခု ကျော်လွှားခဲ့ပါသည်)။",
   msgRestoreInvalidFile: "Backup JSON ဖိုင်ပုံစံ မမှန်ကန်ပါ သို့မဟုတ် မှတ်တမ်းအချက်အလက် မပါဝင်ပါ။",
+  msgRestoreFileTooLarge: "Backup ဖိုင်အရွယ်အစား ကြီးလွန်းပါသည် (အများဆုံး 10 MB သာ ခွင့်ပြုပါသည်)။",
   msgRestoreError: "Backup ဖိုင်မှ ပြန်လည်ထည့်သွင်းရာတွင် အမှားအယွင်း ရှိနေပါသည်။",
 
   // Edit Record Modal
@@ -142,6 +150,7 @@ export const STRINGS = {
   msgOptionAdded: "\"{value}\" ကို စာရင်းသို့ ထည့်သွင်းပြီးပါပြီ။",
   msgOptionDeleted: "\"{value}\" ကို စာရင်းမှ ဖျက်သိမ်းပြီးပါပြီ။",
   msgFillRequiredFields: "ကျေးဇူးပြု၍ ရက်စွဲ၊ ကားနံပါတ်၊ ထင်းတောနှင့် ဖိုနံပါတ်တို့ကို ပြည့်စုံစွာ ရွေးချယ်ပါ။",
+  msgInvalidDate: "ကျေးဇူးပြု၍ မှန်ကန်သော ရက်စွဲပုံစံ (YYYY-MM-DD) ကို ရွေးချယ်ပါ။",
   msgEnterOptionValue: "ကျေးဇူးပြု၍ ထည့်သွင်းလိုသော စာသားကို ရိုက်ထည့်ပါ။",
   msgDuplicateOption: "\"{value}\" သည် စာရင်းထဲတွင် ရှိပြီးသား ဖြစ်ပါသည်။",
 

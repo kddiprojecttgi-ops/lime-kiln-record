@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>Lime Kiln Record — ထုံးဖို မှတ်တမ်းစာရင်း</title>
     <meta
       name="description"
@@ -705,6 +706,21 @@
         <button type="button" id="filter-popover-done" class="btn btn-primary btn-xs" data-str="btnCloseFilter">
           ပိတ်မည်
         </button>
+      </div>
+    </div>
+
+    <!-- Reload Progress Overlay -->
+    <div id="reload-overlay" class="reload-overlay no-print" hidden role="status" aria-live="polite" aria-busy="true">
+      <div class="reload-card">
+        <div class="reload-visual" aria-hidden="true">
+          <div class="reload-spinner-ring"></div>
+          <span id="reload-percent-text" class="reload-percent-text">0%</span>
+        </div>
+        <p class="reload-title" data-str="reloadOverlayTitle">အချက်အလက်များ ပြန်လည်ရယူနေပါသည်</p>
+        <div class="reload-progress-track" role="progressbar" id="reload-progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="reload-progress-fill" class="reload-progress-fill"></div>
+        </div>
+        <p id="reload-step-text" class="reload-step-text" data-str="reloadStepConnect">ချိတ်ဆက်မှု စစ်ဆေးနေသည်...</p>
       </div>
     </div>
 

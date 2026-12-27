@@ -32,6 +32,18 @@ const LOCAL_STORAGE_KEYS = {
 // =============================================================================
 
 const PAGE_SIZE = 50;
+const OPTION_CATEGORIES = ["truck", "forest", "kiln", "wood_retreive"];
+const VALID_OPTION_CATEGORIES = new Set(OPTION_CATEGORIES);
+const REQUEST_TIMEOUT_MS = 15000;
+const MAX_BACKUP_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_FIELD_LENGTHS = {
+  truck: 80,
+  forest: 100,
+  kiln: 80,
+  wood_retreive: 80,
+  remarks: 240,
+};
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const state = {
   records: [],
@@ -114,6 +126,11 @@ const dom = {
 
   // Header Reload & Print Controls
   headerReloadBtn: document.getElementById("header-reload-btn"),
+  reloadOverlay: document.getElementById("reload-overlay"),
+  reloadPercentText: document.getElementById("reload-percent-text"),
+  reloadProgressbar: document.getElementById("reload-progressbar"),
+  reloadProgressFill: document.getElementById("reload-progress-fill"),
+  reloadStepText: document.getElementById("reload-step-text"),
   tablePrintBtn: document.getElementById("table-print-btn"),
   printGeneratedDate: document.getElementById("print-generated-date"),
   printRecordCount: document.getElementById("print-record-count"),
@@ -181,6 +198,62 @@ const naturalCollator = new Intl.Collator(undefined, { numeric: true, sensitivit
 const displayDateCache = new Map();
 let popoverRafId = 0;
 let remarksDebounceId = 0;
+let isReloading = false;
+let reloadVisualPercent = 0;
+let reloadTargetPercent = 0;
+let reloadAnimRafId = 0;
+
+// Validation & Sanitization Helpers
+function isValidCategory(category) {
+  return typeof category === "string" && VALID_OPTION_CATEGORIES.has(category);
+}
+
+function isValidISODate(value) {
+  if (typeof value !== "string" || !ISO_DATE_RE.test(value)) return false;
+  const [y, m, d] = value.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+function clampString(value, maxLen) {
+  if (typeof value !== "string") return "";
+  return value.trim().slice(0, maxLen);
+}
+
+function sanitizeRecord(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const record_date = typeof raw.record_date === "string" ? raw.record_date.trim() : "";
+  const truck_number = clampString(raw.truck_number, MAX_FIELD_LENGTHS.truck);
+  const wood_forest = clampString(raw.wood_forest, MAX_FIELD_LENGTHS.forest);
+  const kiln_number = clampString(raw.kiln_number, MAX_FIELD_LENGTHS.kiln);
+  if (!isValidISODate(record_date) || !truck_number || !wood_forest || !kiln_number) {
+    return null;
+  }
+  return {
+    id: raw.id,
+    record_date,
+    truck_number,
+    wood_forest,
+    kiln_number,
+    wood_retreive: clampString(raw.wood_retreive, MAX_FIELD_LENGTHS.wood_retreive),
+    remarks: clampString(raw.remarks, MAX_FIELD_LENGTHS.remarks),
+    created_at: typeof raw.created_at === "string" ? raw.created_at : "",
+  };
+}
+
+function createEmptyOptionsMap() {
+  return { truck: [], forest: [], kiln: [], wood_retreive: [] };
+}
+
+function compareRecordsDesc(a, b) {
+  const dateA = a.record_date || "";
+  const dateB = b.record_date || "";
+  if (dateA !== dateB) return dateB < dateA ? -1 : 1;
+  const timeA = a.created_at || "";
+  const timeB = b.created_at || "";
+  if (timeA === timeB) return 0;
+  return timeB < timeA ? -1 : 1;
+}
 
 // =============================================================================
 // Initialization & String Hydration
@@ -259,23 +332,49 @@ async function supabaseRequest(path, options = {}) {
     ...(options.headers || {}),
   };
 
-  const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-    method: options.method || "GET",
-    headers,
-    body: options.body ? JSON.stringify(options.body) : undefined,
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+      method: options.method || "GET",
+      headers,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => "");
+      throw new Error(`Supabase HTTP ${response.status}: ${errText}`);
+    }
+
+    if (response.status === 204) {
+      return null;
+    }
+
+    const text = await response.text();
+    return text ? JSON.parse(text) : null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+function parseStoredOptions(rawOptions) {
+  const result = createEmptyOptionsMap();
+  if (!rawOptions || typeof rawOptions !== "object") return result;
+
+  OPTION_CATEGORIES.forEach((category) => {
+    const list = rawOptions[category];
+    if (!Array.isArray(list)) return;
+    list.forEach((item) => {
+      if (!item || typeof item !== "object") return;
+      const value = clampString(item.value, MAX_FIELD_LENGTHS[category]);
+      if (value) {
+        result[category].push({ id: item.id, category, value });
+      }
+    });
   });
-
-  if (!response.ok) {
-    const errText = await response.text().catch(() => "");
-    throw new Error(`Supabase HTTP ${response.status}: ${errText}`);
-  }
-
-  if (response.status === 204) {
-    return null;
-  }
-
-  const text = await response.text();
-  return text ? JSON.parse(text) : null;
+  return result;
 }
 
 function loadFromLocalStorage() {
@@ -284,22 +383,15 @@ function loadFromLocalStorage() {
     const rawOptions = localStorage.getItem(LOCAL_STORAGE_KEYS.options);
 
     const parsedRecords = rawRecords ? JSON.parse(rawRecords) : [];
-    const parsedOptions = rawOptions
-      ? JSON.parse(rawOptions)
-      : { truck: [], forest: [], kiln: [], wood_retreive: [] };
+    const parsedOptions = rawOptions ? JSON.parse(rawOptions) : null;
 
-    state.records = Array.isArray(parsedRecords) ? parsedRecords : [];
-    state.options = {
-      truck: Array.isArray(parsedOptions?.truck) ? parsedOptions.truck : [],
-      forest: Array.isArray(parsedOptions?.forest) ? parsedOptions.forest : [],
-      kiln: Array.isArray(parsedOptions?.kiln) ? parsedOptions.kiln : [],
-      wood_retreive: Array.isArray(parsedOptions?.wood_retreive)
-        ? parsedOptions.wood_retreive
-        : [],
-    };
+    state.records = Array.isArray(parsedRecords)
+      ? parsedRecords.map(sanitizeRecord).filter(Boolean)
+      : [];
+    state.options = parseStoredOptions(parsedOptions);
   } catch {
     state.records = [];
-    state.options = { truck: [], forest: [], kiln: [], wood_retreive: [] };
+    state.options = createEmptyOptionsMap();
   }
 }
 
@@ -339,28 +431,46 @@ function setStorageMode(mode) {
   }
 }
 
-async function loadInitialData() {
+async function loadInitialData(onProgress = null) {
   state.isLoading = true;
   setStorageMode("connecting");
   renderTable();
 
-  try {
-    const [recordsData, optionsData] = await Promise.all([
-      supabaseRequest(`${TABLES.records}?select=*&order=record_date.desc,created_at.desc`),
-      supabaseRequest(`${TABLES.options}?select=*&order=created_at.asc`),
-    ]);
+  if (onProgress) onProgress(15, STRINGS.reloadStepConnect);
 
-    state.records = Array.isArray(recordsData) ? recordsData : [];
-    state.options = { truck: [], forest: [], kiln: [], wood_retreive: [] };
+  try {
+    const recordsPromise = supabaseRequest(
+      `${TABLES.records}?select=*&order=record_date.desc,created_at.desc`
+    ).then((data) => {
+      if (onProgress) onProgress(58, STRINGS.reloadStepRecords);
+      return data;
+    });
+
+    const optionsPromise = supabaseRequest(`${TABLES.options}?select=*&order=created_at.asc`).then(
+      (data) => {
+        if (onProgress) onProgress(85, STRINGS.reloadStepOptions);
+        return data;
+      }
+    );
+
+    const [recordsData, optionsData] = await Promise.all([recordsPromise, optionsPromise]);
+
+    state.records = Array.isArray(recordsData)
+      ? recordsData.map(sanitizeRecord).filter(Boolean)
+      : [];
+    state.options = createEmptyOptionsMap();
 
     if (Array.isArray(optionsData)) {
       optionsData.forEach((item) => {
-        if (item && state.options[item.category]) {
-          state.options[item.category].push({
-            id: item.id,
-            category: item.category,
-            value: item.value,
-          });
+        if (item && isValidCategory(item.category)) {
+          const value = clampString(item.value, MAX_FIELD_LENGTHS[item.category]);
+          if (value) {
+            state.options[item.category].push({
+              id: item.id,
+              category: item.category,
+              value,
+            });
+          }
         }
       });
     }
@@ -368,10 +478,12 @@ async function loadInitialData() {
     setStorageMode("supabase");
     // Mirror latest snapshot to localStorage for resilience
     saveToLocalStorage();
+    return "supabase";
   } catch (err) {
     console.warn("Falling back to LocalStorage:", err);
     setStorageMode("local");
     loadFromLocalStorage();
+    return "local";
   } finally {
     state.isLoading = false;
     renderAll();
@@ -462,6 +574,10 @@ async function deleteRecord(id) {
 }
 
 async function createOption(category, value) {
+  if (!isValidCategory(category)) {
+    throw new Error("Invalid option category");
+  }
+
   if (state.storageMode === "supabase") {
     try {
       const inserted = await supabaseRequest(TABLES.options, {
@@ -482,12 +598,7 @@ async function createOption(category, value) {
     }
   }
 
-  const allOptions = [
-    ...state.options.truck,
-    ...state.options.forest,
-    ...state.options.kiln,
-    ...state.options.wood_retreive,
-  ];
+  const allOptions = OPTION_CATEGORIES.flatMap((cat) => state.options[cat]);
   const localOpt = {
     id: getNextSequentialId(allOptions),
     category,
@@ -499,6 +610,10 @@ async function createOption(category, value) {
 }
 
 async function deleteOption(category, id) {
+  if (!isValidCategory(category)) {
+    throw new Error("Invalid option category");
+  }
+
   if (state.storageMode === "supabase") {
     try {
       await supabaseRequest(`${TABLES.options}?id=eq.${encodeURIComponent(id)}`, {
@@ -537,6 +652,15 @@ function getRecordBaseSignature(rec) {
 }
 
 function handleDownloadBackup() {
+  const optionsPayload = {};
+  OPTION_CATEGORIES.forEach((category) => {
+    optionsPayload[category] = state.options[category].map((opt) => ({
+      id: opt.id,
+      category,
+      value: opt.value,
+    }));
+  });
+
   const backupPayload = {
     app: "lime-kiln-record",
     version: 1,
@@ -551,28 +675,7 @@ function handleDownloadBackup() {
       remarks: rec.remarks || "",
       created_at: rec.created_at || "",
     })),
-    options: {
-      truck: state.options.truck.map((opt) => ({
-        id: opt.id,
-        category: "truck",
-        value: opt.value,
-      })),
-      forest: state.options.forest.map((opt) => ({
-        id: opt.id,
-        category: "forest",
-        value: opt.value,
-      })),
-      kiln: state.options.kiln.map((opt) => ({
-        id: opt.id,
-        category: "kiln",
-        value: opt.value,
-      })),
-      wood_retreive: state.options.wood_retreive.map((opt) => ({
-        id: opt.id,
-        category: "wood_retreive",
-        value: opt.value,
-      })),
-    },
+    options: optionsPayload,
   };
 
   const jsonString = JSON.stringify(backupPayload, null, 2);
@@ -595,27 +698,23 @@ function handleDownloadBackup() {
 
 function extractBackupOptions(rawOptions) {
   const result = [];
-  const validCategories = ["truck", "forest", "kiln", "wood_retreive"];
 
   if (Array.isArray(rawOptions)) {
     rawOptions.forEach((item) => {
       const category = typeof item?.category === "string" ? item.category.trim() : "";
-      const value = typeof item?.value === "string" ? item.value.trim() : "";
-      if (validCategories.includes(category) && value) {
+      if (!isValidCategory(category)) return;
+      const value = clampString(item?.value, MAX_FIELD_LENGTHS[category]);
+      if (value) {
         result.push({ category, value });
       }
     });
   } else if (rawOptions && typeof rawOptions === "object") {
-    validCategories.forEach((category) => {
+    OPTION_CATEGORIES.forEach((category) => {
       const list = rawOptions[category];
       if (!Array.isArray(list)) return;
       list.forEach((item) => {
-        const value =
-          typeof item === "string"
-            ? item.trim()
-            : typeof item?.value === "string"
-              ? item.value.trim()
-              : "";
+        const rawVal = typeof item === "string" ? item : item?.value;
+        const value = clampString(rawVal, MAX_FIELD_LENGTHS[category]);
         if (value) {
           result.push({ category, value });
         }
@@ -628,6 +727,11 @@ function extractBackupOptions(rawOptions) {
 
 async function restoreFromBackupFile(file) {
   if (!file) return;
+
+  if (file.size > MAX_BACKUP_FILE_BYTES) {
+    showToast(STRINGS.msgRestoreFileTooLarge, "error");
+    return;
+  }
 
   let parsed;
   try {
@@ -694,30 +798,20 @@ async function restoreFromBackupFile(file) {
   const recordsToInsert = [];
 
   incomingRecords.forEach((raw) => {
-    if (!raw || typeof raw !== "object") return;
-    const record_date = typeof raw.record_date === "string" ? raw.record_date.trim() : "";
-    const truck_number = typeof raw.truck_number === "string" ? raw.truck_number.trim() : "";
-    const wood_forest = typeof raw.wood_forest === "string" ? raw.wood_forest.trim() : "";
-    const kiln_number = typeof raw.kiln_number === "string" ? raw.kiln_number.trim() : "";
-    const wood_retreive = typeof raw.wood_retreive === "string" ? raw.wood_retreive.trim() : "";
-    const remarks = typeof raw.remarks === "string" ? raw.remarks.trim() : "";
-    const createdAtRaw = typeof raw.created_at === "string" ? raw.created_at.trim() : "";
-
-    if (!record_date || !truck_number || !wood_forest || !kiln_number) {
-      return;
-    }
+    const cleaned = sanitizeRecord(raw);
+    if (!cleaned) return;
 
     const normalized = {
-      record_date,
-      truck_number,
-      wood_forest,
-      kiln_number,
-      wood_retreive,
-      remarks,
+      record_date: cleaned.record_date,
+      truck_number: cleaned.truck_number,
+      wood_forest: cleaned.wood_forest,
+      kiln_number: cleaned.kiln_number,
+      wood_retreive: cleaned.wood_retreive,
+      remarks: cleaned.remarks,
     };
 
     const baseKey = getRecordBaseSignature(normalized);
-    const stamp = getCreatedAtStamp(createdAtRaw);
+    const stamp = getCreatedAtStamp(cleaned.created_at);
     const strictKey = stamp ? `${baseKey}\u0000${stamp}` : "";
 
     const isDuplicate = strictKey
@@ -735,7 +829,7 @@ async function restoreFromBackupFile(file) {
     }
 
     recordsToInsert.push(
-      createdAtRaw && stamp ? { ...normalized, created_at: createdAtRaw } : normalized
+      stamp ? { ...normalized, created_at: new Date(Number(stamp)).toISOString() } : normalized
     );
   });
 
@@ -766,7 +860,7 @@ async function restoreFromBackupFile(file) {
       });
       if (Array.isArray(inserted)) {
         inserted.forEach((item) => {
-          if (item && state.options[item.category]) {
+          if (item && isValidCategory(item.category)) {
             state.options[item.category].push({
               id: item.id,
               category: item.category,
@@ -793,12 +887,7 @@ async function restoreFromBackupFile(file) {
       }
     }
   } else {
-    const allOpts = [
-      ...state.options.truck,
-      ...state.options.forest,
-      ...state.options.kiln,
-      ...state.options.wood_retreive,
-    ];
+    const allOpts = OPTION_CATEGORIES.flatMap((cat) => state.options[cat]);
     let nextOptId = getNextSequentialId(allOpts);
     optionsToInsert.forEach(({ category, value }) => {
       state.options[category].push({ id: nextOptId, category, value });
@@ -818,11 +907,7 @@ async function restoreFromBackupFile(file) {
     });
   }
 
-  state.records.sort((a, b) => {
-    const dateCmp = (b.record_date || "").localeCompare(a.record_date || "");
-    if (dateCmp !== 0) return dateCmp;
-    return (b.created_at || "").localeCompare(a.created_at || "");
-  });
+  state.records.sort(compareRecordsDesc);
 
   saveToLocalStorage();
   state.currentPage = 1;
@@ -1744,6 +1829,104 @@ function handlePrintPdf() {
 // Helpers & Notifications
 // =============================================================================
 
+function renderReloadProgress(percent) {
+  const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+  if (dom.reloadPercentText) dom.reloadPercentText.textContent = `${clamped}%`;
+  if (dom.reloadProgressFill) dom.reloadProgressFill.style.width = `${clamped}%`;
+  if (dom.reloadProgressbar) dom.reloadProgressbar.setAttribute("aria-valuenow", String(clamped));
+}
+
+function setReloadProgressTarget(targetPercent, stepText) {
+  reloadTargetPercent = Math.max(reloadTargetPercent, Math.min(100, targetPercent));
+  if (stepText && dom.reloadStepText) {
+    dom.reloadStepText.textContent = stepText;
+  }
+  if (!reloadAnimRafId) {
+    const step = () => {
+      const diff = reloadTargetPercent - reloadVisualPercent;
+      if (diff <= 0.6) {
+        reloadVisualPercent = reloadTargetPercent;
+        renderReloadProgress(reloadVisualPercent);
+        reloadAnimRafId = 0;
+        return;
+      }
+      reloadVisualPercent += Math.max(1.2, diff * 0.22);
+      renderReloadProgress(reloadVisualPercent);
+      reloadAnimRafId = requestAnimationFrame(step);
+    };
+    reloadAnimRafId = requestAnimationFrame(step);
+  }
+}
+
+async function handleReloadWithProgress() {
+  if (isReloading) return;
+  isReloading = true;
+  closeFilterPopover();
+
+  if (reloadAnimRafId) {
+    cancelAnimationFrame(reloadAnimRafId);
+    reloadAnimRafId = 0;
+  }
+  reloadVisualPercent = 0;
+  reloadTargetPercent = 0;
+  renderReloadProgress(0);
+
+  if (dom.headerReloadBtn) {
+    dom.headerReloadBtn.disabled = true;
+    dom.headerReloadBtn.classList.add("is-reloading");
+  }
+  if (dom.reloadOverlay) {
+    dom.reloadOverlay.classList.remove("is-closing");
+    dom.reloadOverlay.hidden = false;
+  }
+
+  try {
+    setReloadProgressTarget(12, STRINGS.reloadStepConnect);
+
+    // Check for updated service worker / assets in parallel
+    const swPromise =
+      "serviceWorker" in navigator
+        ? navigator.serviceWorker
+            .getRegistration()
+            .then((reg) => reg?.update())
+            .catch(() => {})
+        : Promise.resolve();
+
+    const [mode] = await Promise.all([
+      loadInitialData((pct, label) => setReloadProgressTarget(pct, label)),
+      swPromise,
+    ]);
+
+    const finalLabel = mode === "supabase" ? STRINGS.reloadStepDone : STRINGS.reloadStepOffline;
+    setReloadProgressTarget(100, finalLabel);
+    renderReloadProgress(100);
+    await new Promise((resolve) => window.setTimeout(resolve, 360));
+
+    if (mode === "supabase") {
+      showToast(STRINGS.msgReloadComplete, "success");
+    }
+  } finally {
+    if (reloadAnimRafId) {
+      cancelAnimationFrame(reloadAnimRafId);
+      reloadAnimRafId = 0;
+    }
+    if (dom.reloadOverlay) {
+      dom.reloadOverlay.classList.add("is-closing");
+      window.setTimeout(() => {
+        if (dom.reloadOverlay) {
+          dom.reloadOverlay.hidden = true;
+          dom.reloadOverlay.classList.remove("is-closing");
+        }
+      }, 220);
+    }
+    if (dom.headerReloadBtn) {
+      dom.headerReloadBtn.disabled = false;
+      dom.headerReloadBtn.classList.remove("is-reloading");
+    }
+    isReloading = false;
+  }
+}
+
 function showToast(message, type = "info") {
   if (!dom.toastContainer) return;
 
@@ -1768,14 +1951,18 @@ function bindEvents() {
     e.preventDefault();
 
     const record_date = dom.addDate.value.trim();
-    const truck_number = dom.addTruck.value.trim();
-    const wood_forest = dom.addForest.value.trim();
-    const kiln_number = dom.addKiln.value.trim();
-    const wood_retreive = dom.addWoodRetreive.value.trim();
-    const remarks = dom.addRemarks.value.trim();
+    const truck_number = clampString(dom.addTruck.value, MAX_FIELD_LENGTHS.truck);
+    const wood_forest = clampString(dom.addForest.value, MAX_FIELD_LENGTHS.forest);
+    const kiln_number = clampString(dom.addKiln.value, MAX_FIELD_LENGTHS.kiln);
+    const wood_retreive = clampString(dom.addWoodRetreive.value, MAX_FIELD_LENGTHS.wood_retreive);
+    const remarks = clampString(dom.addRemarks.value, MAX_FIELD_LENGTHS.remarks);
 
     if (!record_date || !truck_number || !wood_forest || !kiln_number) {
       showToast(STRINGS.msgFillRequiredFields, "error");
+      return;
+    }
+    if (!isValidISODate(record_date)) {
+      showToast(STRINGS.msgInvalidDate, "error");
       return;
     }
 
@@ -1988,9 +2175,9 @@ function bindEvents() {
       const category = form.getAttribute("data-category");
       const input = form.querySelector("input");
       const submitBtn = form.querySelector('button[type="submit"]');
-      if (!category || !input) return;
+      if (!isValidCategory(category) || !input) return;
 
-      const value = input.value.trim();
+      const value = clampString(input.value, MAX_FIELD_LENGTHS[category]);
       if (!value) {
         showToast(STRINGS.msgEnterOptionValue, "error");
         input.focus();
@@ -2024,14 +2211,18 @@ function bindEvents() {
 
     const id = dom.editId.value;
     const record_date = dom.editDate.value.trim();
-    const truck_number = dom.editTruck.value.trim();
-    const wood_forest = dom.editForest.value.trim();
-    const kiln_number = dom.editKiln.value.trim();
-    const wood_retreive = dom.editWoodRetreive.value.trim();
-    const remarks = dom.editRemarks.value.trim();
+    const truck_number = clampString(dom.editTruck.value, MAX_FIELD_LENGTHS.truck);
+    const wood_forest = clampString(dom.editForest.value, MAX_FIELD_LENGTHS.forest);
+    const kiln_number = clampString(dom.editKiln.value, MAX_FIELD_LENGTHS.kiln);
+    const wood_retreive = clampString(dom.editWoodRetreive.value, MAX_FIELD_LENGTHS.wood_retreive);
+    const remarks = clampString(dom.editRemarks.value, MAX_FIELD_LENGTHS.remarks);
 
     if (!id || !record_date || !truck_number || !wood_forest || !kiln_number) {
       showToast(STRINGS.msgFillRequiredFields, "error");
+      return;
+    }
+    if (!isValidISODate(record_date)) {
+      showToast(STRINGS.msgInvalidDate, "error");
       return;
     }
 
@@ -2088,10 +2279,8 @@ function bindEvents() {
     }
   });
 
-  // Header Page Reload & Table Print as PDF Buttons
-  dom.headerReloadBtn?.addEventListener("click", () => {
-    window.location.reload();
-  });
+  // Header Page Reload (with percentage progress animation) & Table Print as PDF Buttons
+  dom.headerReloadBtn?.addEventListener("click", handleReloadWithProgress);
   dom.tablePrintBtn?.addEventListener("click", handlePrintPdf);
   window.addEventListener("beforeprint", () => {
     state.isPrinting = true;
@@ -2103,31 +2292,20 @@ function bindEvents() {
     renderTable();
   });
 
-  // Collapsible Options Section Toggle
-  dom.toggleOptionsBtn?.addEventListener("click", () => {
-    if (!dom.manageOptionsBody || !dom.toggleOptionsBtn) return;
-    const isCurrentlyHidden = dom.manageOptionsBody.hidden;
-    dom.manageOptionsBody.hidden = !isCurrentlyHidden;
-    dom.toggleOptionsBtn.setAttribute("aria-expanded", isCurrentlyHidden ? "true" : "false");
-    if (dom.toggleOptionsLabel) {
-      dom.toggleOptionsLabel.textContent = isCurrentlyHidden
-        ? STRINGS.btnCollapseOptions
-        : STRINGS.btnExpandOptions;
-    }
-  });
-
-  // Collapsible Backup & Restore Section Toggle
-  dom.toggleBackupBtn?.addEventListener("click", () => {
-    if (!dom.backupRestoreBody || !dom.toggleBackupBtn) return;
-    const isCurrentlyHidden = dom.backupRestoreBody.hidden;
-    dom.backupRestoreBody.hidden = !isCurrentlyHidden;
-    dom.toggleBackupBtn.setAttribute("aria-expanded", isCurrentlyHidden ? "true" : "false");
-    if (dom.toggleBackupLabel) {
-      dom.toggleBackupLabel.textContent = isCurrentlyHidden
-        ? STRINGS.btnCollapseOptions
-        : STRINGS.btnExpandOptions;
-    }
-  });
+  // Collapsible Sections Toggle (Options & Backup/Restore)
+  const bindCollapsibleToggle = (btn, body, label) => {
+    btn?.addEventListener("click", () => {
+      if (!body) return;
+      const isHidden = body.hidden;
+      body.hidden = !isHidden;
+      btn.setAttribute("aria-expanded", isHidden ? "true" : "false");
+      if (label) {
+        label.textContent = isHidden ? STRINGS.btnCollapseOptions : STRINGS.btnExpandOptions;
+      }
+    });
+  };
+  bindCollapsibleToggle(dom.toggleOptionsBtn, dom.manageOptionsBody, dom.toggleOptionsLabel);
+  bindCollapsibleToggle(dom.toggleBackupBtn, dom.backupRestoreBody, dom.toggleBackupLabel);
 
   // Backup Download & File Restore Actions
   dom.downloadBackupBtn?.addEventListener("click", handleDownloadBackup);
