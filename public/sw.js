@@ -1,4 +1,4 @@
-const CACHE_NAME = "lime-kiln-record-v2";
+const CACHE_NAME = "lime-kiln-record-v3";
 const ICON_AND_MANIFEST_ASSETS = [
   "/manifest.webmanifest",
   "/favicon.ico",
